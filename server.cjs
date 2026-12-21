@@ -7,6 +7,12 @@ const { GoogleGenAI } = require("@google/genai");
 const createStockfish = require("stockfish");
 
 const app = express();
+const path = require("path");
+
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "tabla.html"));
+});
+
 app.use(express.json({ limit: "32kb" }));
 app.use(express.static(__dirname));
 
