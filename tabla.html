@@ -12,712 +12,844 @@
 * { box-sizing: border-box; }
 
 body {
-    margin: 0;
-    min-height: 100vh;
-    background: #262421;
-    color: white;
-    font-family: Arial, sans-serif;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
+  margin: 0;
+  min-height: 100vh;
+  background: #262421;
+  color: white;
+  font-family: Arial, sans-serif;
+  padding: 18px;
 }
 
 .container {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 35px;
-    width: 100%;
+  max-width: 1400px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: 180px minmax(280px, 600px) minmax(250px, 320px);
+  justify-content: center;
+  align-items: start;
+  gap: 22px;
+}
+
+.sidebar, .panel {
+  background: #312e2b;
+  border-radius: 12px;
+  padding: 15px;
 }
 
 .sidebar {
-    width: 190px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.sidebar h2 {
-    font-size: 22px;
+h1 { margin: 0 0 10px; text-align: center; }
+h2 { font-size: 20px; margin: 0 0 8px; }
+h3 { font-size: 15px; margin: 12px 0 3px; }
+
+button {
+  border: 0;
+  border-radius: 7px;
+  padding: 11px;
+  color: white;
+  background: #484541;
+  cursor: pointer;
+  font-size: 14px;
 }
 
-.sidebar h3 {
-    font-size: 16px;
-    margin: 12px 0 0;
-}
+button:hover { filter: brightness(1.2); }
+button.active { background: #81b64c; color: #17200e; }
+button:disabled { opacity: .5; cursor: not-allowed; }
 
-.sidebar button {
-    padding: 13px;
-    border: none;
-    border-radius: 7px;
-    background: #444;
-    color: white;
-    font-size: 15px;
-    cursor: pointer;
-}
-
-.sidebar button.active {
-    background: #81b64c;
-}
-
-.sidebar button:hover {
-    filter: brightness(1.2);
-}
-
-#playerInfo {
-    color: #bbb;
-    font-size: 14px;
+#playerInfo, #status {
+  color: #ddd;
+  font-size: 14px;
+  text-align: center;
 }
 
 .game {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
-h1 {
-    margin: 0 0 10px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 #status {
-    margin: 10px;
-    font-size: 17px;
-    text-align: center;
-    min-height: 22px;
+  min-height: 24px;
+  margin: 8px;
+}
+
+.board-wrap {
+  width: min(100%, 600px);
+  position: relative;
+  aspect-ratio: 1;
+  border: 8px solid #49301d;
+  box-shadow: 0 8px 25px #0009;
 }
 
 .board {
-    width: min(75vw, 600px);
-    aspect-ratio: 1 / 1;
-    display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    grid-template-rows: repeat(8, minmax(0, 1fr));
-    border: 8px solid #49301d;
-    box-shadow: 0 8px 25px #0009;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
 }
 
 .square {
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    cursor: pointer;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
 }
 
 .light { background: #f0d9b5; }
 .dark { background: #b58863; }
 
 .piece {
-    width: 84%;
-    height: 84%;
-    object-fit: contain;
-    pointer-events: none;
-    user-select: none;
-    z-index: 2;
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .selected { background: #f7ec59 !important; }
 
 .move::after {
-    content: "";
-    position: absolute;
-    width: 25%;
-    height: 25%;
-    background: #0005;
-    border-radius: 50%;
+  content: "";
+  position: absolute;
+  width: 25%;
+  height: 25%;
+  border-radius: 50%;
+  background: #0005;
 }
 
 .capture::after {
-    content: "";
-    position: absolute;
-    inset: 3px;
-    border: 5px solid #0005;
-    border-radius: 50%;
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 5px solid #0005;
+  border-radius: 50%;
 }
 
 .last {
-    background-image: linear-gradient(#ffff0044, #ffff0044);
+  background-image: linear-gradient(#ffff0044, #ffff0044);
+}
+
+.arrow-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.arrow-line {
+  stroke: #22aaff;
+  stroke-width: .13;
+  stroke-linecap: round;
+  opacity: .85;
+  marker-end: url(#arrowHead);
+}
+
+.history {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  max-height: 230px;
+  overflow-y: auto;
+  margin: 10px 0;
+}
+
+.history button {
+  text-align: left;
+  padding: 8px;
+  background: #403d39;
+}
+
+.history button.current {
+  background: #81b64c;
+  color: #17200e;
+}
+
+.nav-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.chat-messages {
+  height: 220px;
+  overflow-y: auto;
+  background: #242220;
+  border-radius: 8px;
+  padding: 9px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.message {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.message strong { color: #a8d875; }
+.message.user strong { color: #8fcaff; }
+
+.chat textarea {
+  width: 100%;
+  min-height: 65px;
+  resize: vertical;
+  border: 1px solid #555;
+  border-radius: 7px;
+  background: #242220;
+  color: white;
+  padding: 9px;
+  font: inherit;
+}
+
+.small-note {
+  font-size: 12px;
+  color: #bbb;
+  line-height: 1.4;
+}
+
+@media (max-width: 950px) {
+  .container {
+    grid-template-columns: 160px minmax(280px, 600px);
+  }
+  .right-panel {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
 }
 
 @media (max-width: 650px) {
-    body { padding: 10px; }
+  body { padding: 8px; }
 
-    .container {
-        flex-direction: column-reverse;
-        gap: 15px;
-    }
+  .container {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
 
-    .sidebar {
-        width: min(90vw, 400px);
-        align-items: center;
-    }
+  .game { order: 1; }
+  .sidebar { order: 2; }
+  .right-panel { order: 3; }
 
-    .sidebar button {
-        width: 100%;
-    }
+  .sidebar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
 
-    .board {
-        width: min(92vw, 500px);
-    }
+  .sidebar h2,
+  .sidebar h3,
+  #playerInfo,
+  .sidebar .full {
+    grid-column: 1 / -1;
+  }
+
+  .board-wrap { width: min(94vw, 600px); }
 }
 </style>
 </head>
 
 <body>
-
 <div class="container">
 
-    <!-- MENIU -->
-    <div class="sidebar">
+  <aside class="sidebar">
+    <h2>♟ Joc de șah</h2>
 
-        <h2>♟ Joc de șah</h2>
+    <h3>Alege culoarea</h3>
+    <button id="whiteBtn" onclick="chooseColor('w')">♔ Joacă cu albele</button>
+    <button id="blackBtn" onclick="chooseColor('b')">♚ Joacă cu negrele</button>
+    <div id="playerInfo">Tu joci cu albele</div>
 
-        <h3>Alege culoarea</h3>
+    <h3>Dificultate AI</h3>
+    <button id="easyBtn" onclick="setDifficulty(1)">🟢 Ușor</button>
+    <button id="mediumBtn" class="active" onclick="setDifficulty(2)">🟡 Mediu</button>
+    <button id="hardBtn" onclick="setDifficulty(3)">🔴 Greu</button>
 
-        <button id="whiteBtn" onclick="chooseColor('w')">
-            ♔ Joacă cu albele
-        </button>
+    <h3>Partidă</h3>
+    <button class="full" onclick="newGame()">↻ Partidă nouă</button>
+    <button class="full" onclick="clearArrows()">Șterge săgețile</button>
 
-        <button id="blackBtn" onclick="chooseColor('b')">
-            ♚ Joacă cu negrele
-        </button>
+    <p class="small-note full">
+      Săgeți: ține apăsat click dreapta și trage între două pătrate.
+    </p>
+  </aside>
 
-        <div id="playerInfo">Tu joci cu albele</div>
+  <main class="game">
+    <h1>♟ ȘAH</h1>
+    <div id="status">Rândul albului</div>
 
-        <h3>Dificultate AI</h3>
+    <div class="board-wrap" id="boardWrap">
+      <div class="board" id="board"></div>
 
-        <button id="easyBtn" onclick="setDifficulty(1)">
-            🟢 Ușor
-        </button>
+      <svg class="arrow-layer" id="arrowLayer" viewBox="0 0 8 8"
+           preserveAspectRatio="none">
+        <defs>
+          <marker id="arrowHead" markerWidth=".6" markerHeight=".6"
+                  refX=".45" refY=".3" orient="auto">
+            <path d="M0,0 L0.6,0.3 L0,0.6 Z" fill="#22aaff"/>
+          </marker>
+        </defs>
+        <g id="arrowGroup"></g>
+      </svg>
+    </div>
+  </main>
 
-        <button id="mediumBtn" class="active"
-            onclick="setDifficulty(2)">
-            🟡 Mediu
-        </button>
+  <aside class="panel right-panel">
+    <h2>📜 Istoricul mutărilor</h2>
+    <div id="history" class="history"></div>
 
-        <button id="hardBtn" onclick="setDifficulty(3)">
-            🔴 Greu
-        </button>
-
-        <h3>Partidă</h3>
-
-        <button onclick="newGame()">
-            ↻ Partidă nouă
-        </button>
-
+    <div class="nav-buttons">
+      <button onclick="goToPly(0)" title="Început">|◀</button>
+      <button onclick="previousMove()" title="Înapoi">◀</button>
+      <button onclick="nextMove()" title="Înainte">▶</button>
     </div>
 
-    <!-- TABLA -->
-    <div class="game">
+    <button style="width:100%;margin-top:7px" onclick="goToLatest()">
+      Ultima poziție
+    </button>
 
-        <h1>♟ ȘAH</h1>
+    <p id="historyInfo" class="small-note">
+      Selectează o mutare pentru a vedea poziția de atunci.
+    </p>
 
-        <div id="status">Rândul albului</div>
+    <div class="chat">
+      <h2>💬 Chat Gemini</h2>
+      <div id="chatMessages" class="chat-messages">
+        <p class="message"><strong>Gemini:</strong> Salut! Întreabă-mă despre poziție sau despre o mutare din istoric.</p>
+      </div>
 
-        <div class="board" id="board"></div>
+      <textarea id="chatInput" placeholder="De ce a făcut AI-ul această mutare?"></textarea>
+      <button id="sendChat" onclick="sendChat()">Trimite întrebarea</button>
 
+      <p class="small-note">
+        Gemini explică partida. Stockfish este cel care calculează mutările la nivelurile Mediu și Greu.
+      </p>
     </div>
-
+  </aside>
 </div>
 
 <script>
-
-// =====================================
-// CONFIGURARE
-// =====================================
-
 const game = new Chess();
 
 const board = document.getElementById("board");
-const status = document.getElementById("status");
-const playerInfo = document.getElementById("playerInfo");
+const statusEl = document.getElementById("status");
+const historyEl = document.getElementById("history");
+const historyInfo = document.getElementById("historyInfo");
+const arrowGroup = document.getElementById("arrowGroup");
 
 let playerColor = "w";
 let aiColor = "b";
+let difficulty = 2;
 
 let selected = null;
 let legalMoves = [];
 let lastMove = null;
-
-let difficulty = 2;
 let aiThinking = false;
 let gameId = 0;
 
-// Valoarea pieselor
-const values = {
-    p: 100,
-    n: 320,
-    b: 330,
-    r: 500,
-    q: 900,
-    k: 20000
-};
+let viewPly = 0;
+let arrows = [];
+let arrowStart = null;
 
-// =====================================
-// PIESE REALISTE
-// =====================================
+// -------------------------------
+// PIESE
+// -------------------------------
 
 function makePiece(piece) {
-
-    const image = document.createElement("img");
-
-    image.className = "piece";
-
-    image.src =
-        "https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/" +
-        piece.color + piece.type.toUpperCase() + ".svg";
-
-    image.draggable = false;
-
-    return image;
+  const image = document.createElement("img");
+  image.className = "piece";
+  image.src =
+    "https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/" +
+    piece.color + piece.type.toUpperCase() + ".svg";
+  image.draggable = false;
+  return image;
 }
 
-// =====================================
-// ALEGERE CULOARE
-// =====================================
+// -------------------------------
+// ISTORIC ȘI POZIȚIA AFIȘATĂ
+// -------------------------------
+
+function getHistory() {
+  return game.history();
+}
+
+function getDisplayGame() {
+  const moves = getHistory();
+  const temp = new Chess();
+
+  for (let i = 0; i < viewPly && i < moves.length; i++) {
+    temp.move(moves[i]);
+  }
+
+  return temp;
+}
+
+function goToPly(ply) {
+  const total = game.history().length;
+  viewPly = Math.max(0, Math.min(total, ply));
+  selected = null;
+  legalMoves = [];
+  render();
+}
+
+function goToLatest() {
+  goToPly(game.history().length);
+}
+
+function previousMove() {
+  goToPly(viewPly - 1);
+}
+
+function nextMove() {
+  goToPly(viewPly + 1);
+}
+
+function renderHistory() {
+  historyEl.innerHTML = "";
+  const moves = getHistory();
+
+  if (!moves.length) {
+    historyEl.textContent = "Nu există mutări încă.";
+    historyInfo.textContent = "Partida nu a început.";
+    return;
+  }
+
+  for (let i = 0; i < moves.length; i += 2) {
+    const moveNumber = Math.floor(i / 2) + 1;
+
+    const white = document.createElement("button");
+    white.textContent = moveNumber + ". " + moves[i];
+    white.classList.toggle("current", viewPly === i + 1);
+    white.onclick = () => goToPly(i + 1);
+    historyEl.appendChild(white);
+
+    if (moves[i + 1]) {
+      const black = document.createElement("button");
+      black.textContent = moves[i + 1];
+      black.classList.toggle("current", viewPly === i + 2);
+      black.onclick = () => goToPly(i + 2);
+      historyEl.appendChild(black);
+    }
+  }
+
+  historyInfo.textContent =
+    viewPly === moves.length
+      ? "Afișezi poziția actuală."
+      : "Afișezi poziția după " + viewPly + " mutări.";
+}
+
+// -------------------------------
+// DESENARE TABLĂ
+// -------------------------------
+
+function render() {
+  const shownGame = getDisplayGame();
+  board.innerHTML = "";
+
+  const files = "abcdefgh";
+
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      let rank, file;
+
+      if (playerColor === "w") {
+        rank = 8 - row;
+        file = col;
+      } else {
+        rank = row + 1;
+        file = 7 - col;
+      }
+
+      const name = files[file] + rank;
+      const piece = shownGame.get(name);
+
+      const square = document.createElement("div");
+      square.className =
+        "square " + ((rank + file) % 2 === 0 ? "dark" : "light");
+      square.dataset.square = name;
+
+      if (viewPly === game.history().length && selected === name) {
+        square.classList.add("selected");
+      }
+
+      const shownHistory = game.history({ verbose: true });
+      const shownLast = viewPly > 0 ? shownHistory[viewPly - 1] : null;
+
+      if (shownLast && (shownLast.from === name || shownLast.to === name)) {
+        square.classList.add("last");
+      }
+
+      if (viewPly === game.history().length) {
+        const possible = legalMoves.find(m => m.to === name);
+        if (possible) square.classList.add(piece ? "capture" : "move");
+      }
+
+      if (piece) square.appendChild(makePiece(piece));
+
+      square.addEventListener("click", () => clickSquare(name));
+      square.addEventListener("pointerdown", startArrow);
+
+      board.appendChild(square);
+    }
+  }
+
+  renderHistory();
+  renderArrows();
+  updateStatus();
+}
+
+// -------------------------------
+// SĂGEȚI
+// -------------------------------
+
+function squareCoordinates(square) {
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]);
+
+  if (playerColor === "w") {
+    return { x: file + 0.5, y: 8 - rank + 0.5 };
+  }
+
+  return { x: 7 - file + 0.5, y: rank - 1 + 0.5 };
+}
+
+function renderArrows() {
+  arrowGroup.innerHTML = "";
+
+  for (const arrow of arrows) {
+    const a = squareCoordinates(arrow.from);
+    const b = squareCoordinates(arrow.to);
+
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", a.x);
+    line.setAttribute("y1", a.y);
+    line.setAttribute("x2", b.x);
+    line.setAttribute("y2", b.y);
+    line.setAttribute("class", "arrow-line");
+    arrowGroup.appendChild(line);
+  }
+}
+
+function startArrow(event) {
+  if (event.button !== 2) return;
+  event.preventDefault();
+  arrowStart = event.currentTarget.dataset.square;
+}
+
+document.addEventListener("pointerup", event => {
+  if (!arrowStart) return;
+
+  const target = document.elementFromPoint(event.clientX, event.clientY);
+  const squareEl = target && target.closest(".square");
+  const end = squareEl?.dataset.square;
+
+  if (end && end !== arrowStart) {
+    const existing = arrows.findIndex(
+      a => a.from === arrowStart && a.to === end
+    );
+
+    if (existing >= 0) arrows.splice(existing, 1);
+    else arrows.push({ from: arrowStart, to: end });
+
+    renderArrows();
+  }
+
+  arrowStart = null;
+});
+
+document.addEventListener("contextmenu", event => {
+  if (event.target.closest(".board-wrap")) event.preventDefault();
+});
+
+function clearArrows() {
+  arrows = [];
+  renderArrows();
+}
+
+// -------------------------------
+// ALEGERE CULOARE ȘI DIFICULTATE
+// -------------------------------
 
 function chooseColor(color) {
+  playerColor = color;
+  aiColor = color === "w" ? "b" : "w";
 
-    playerColor = color;
-    aiColor = color === "w" ? "b" : "w";
+  document.getElementById("whiteBtn").classList.toggle("active", color === "w");
+  document.getElementById("blackBtn").classList.toggle("active", color === "b");
 
-    document.getElementById("whiteBtn")
-        .classList.toggle("active", color === "w");
+  document.getElementById("playerInfo").textContent =
+    color === "w" ? "Tu joci cu albele" : "Tu joci cu negrele";
 
-    document.getElementById("blackBtn")
-        .classList.toggle("active", color === "b");
-
-    playerInfo.textContent =
-        color === "w"
-        ? "Tu joci cu albele"
-        : "Tu joci cu negrele";
-
-    newGame();
+  newGame();
 }
-
-// =====================================
-// DIFICULTATE AI
-// =====================================
 
 function setDifficulty(level) {
+  difficulty = level;
 
-    difficulty = level;
-
-    document.getElementById("easyBtn")
-        .classList.toggle("active", level === 1);
-
-    document.getElementById("mediumBtn")
-        .classList.toggle("active", level === 2);
-
-    document.getElementById("hardBtn")
-        .classList.toggle("active", level === 3);
+  document.getElementById("easyBtn").classList.toggle("active", level === 1);
+  document.getElementById("mediumBtn").classList.toggle("active", level === 2);
+  document.getElementById("hardBtn").classList.toggle("active", level === 3);
 }
 
-// =====================================
-// EVALUARE POZIȚIE
-// =====================================
-
-function evaluate() {
-
-    if (game.in_checkmate()) {
-        return game.turn() === "w" ? -100000 : 100000;
-    }
-
-    if (game.in_draw()) return 0;
-
-    let score = 0;
-
-    for (let row = 0; row < 8; row++) {
-
-        for (let col = 0; col < 8; col++) {
-
-            const piece = game.board()[row][col];
-
-            if (!piece) continue;
-
-            let value = values[piece.type];
-
-            // Bonus simplu pentru poziția pieselor
-            if (piece.type === "p") {
-                value += piece.color === "w"
-                    ? (6 - row) * 8
-                    : (row - 1) * 8;
-            }
-
-            score += piece.color === "w"
-                ? value
-                : -value;
-        }
-    }
-
-    return score;
-}
-
-// =====================================
-// ALGORITM MINIMAX CU ALPHA-BETA
-// =====================================
-
-function minimax(depth, alpha, beta) {
-
-    if (depth === 0 || game.game_over()) {
-        return evaluate();
-    }
-
-    const moves = game.moves({
-        verbose: true
-    });
-
-    if (game.turn() === "w") {
-
-        let best = -Infinity;
-
-        for (const move of moves) {
-
-            game.move({
-                from: move.from,
-                to: move.to,
-                promotion: "q"
-            });
-
-            const score = minimax(
-                depth - 1,
-                alpha,
-                beta
-            );
-
-            game.undo();
-
-            best = Math.max(best, score);
-            alpha = Math.max(alpha, best);
-
-            if (beta <= alpha) break;
-        }
-
-        return best;
-
-    } else {
-
-        let best = Infinity;
-
-        for (const move of moves) {
-
-            game.move({
-                from: move.from,
-                to: move.to,
-                promotion: "q"
-            });
-
-            const score = minimax(
-                depth - 1,
-                alpha,
-                beta
-            );
-
-            game.undo();
-
-            best = Math.min(best, score);
-            beta = Math.min(beta, best);
-
-            if (beta <= alpha) break;
-        }
-
-        return best;
-    }
-}
-
-// =====================================
-// AI ALEGE MUTAREA
-// =====================================
-
-function getBestMove() {
-
-    const moves = game.moves({
-        verbose: true
-    });
-
-    if (!moves.length) return null;
-
-    let bestScore = game.turn() === "w"
-        ? -Infinity
-        : Infinity;
-
-    let bestMoves = [];
-
-    for (const move of moves) {
-
-        game.move({
-            from: move.from,
-            to: move.to,
-            promotion: "q"
-        });
-
-        const score = minimax(
-            difficulty - 1,
-            -Infinity,
-            Infinity
-        );
-
-        game.undo();
-
-        const better =
-            game.turn() === "w"
-            ? score > bestScore
-            : score < bestScore;
-
-        if (better) {
-
-            bestScore = score;
-            bestMoves = [move];
-
-        } else if (score === bestScore) {
-
-            bestMoves.push(move);
-        }
-    }
-
-    return bestMoves[
-        Math.floor(Math.random() * bestMoves.length)
-    ];
-}
-
-// =====================================
-// MUTAREA AI-ULUI
-// =====================================
-
-function aiMove() {
-
-    if (game.game_over()) return;
-    if (game.turn() !== aiColor) return;
-
-    aiThinking = true;
-    selected = null;
-    legalMoves = [];
-
-    status.textContent = "🤖 AI-ul gândește...";
-
-    render(false);
-
-    const currentGame = gameId;
-
-    setTimeout(() => {
-
-        if (currentGame !== gameId) return;
-
-        if (game.game_over() || game.turn() !== aiColor) {
-            aiThinking = false;
-            return;
-        }
-
-        const move = getBestMove();
-
-        if (move) {
-
-            const result = game.move({
-                from: move.from,
-                to: move.to,
-                promotion: "q"
-            });
-
-            lastMove = result;
-        }
-
-        aiThinking = false;
-
-        render();
-
-    }, 100);
-}
-
-// =====================================
-// DESENARE TABLĂ
-// =====================================
-
-function render(update = true) {
-
-    board.innerHTML = "";
-
-    const files = "abcdefgh";
-
-    for (let row = 0; row < 8; row++) {
-
-        for (let col = 0; col < 8; col++) {
-
-            let rank, file;
-
-            if (playerColor === "w") {
-                rank = 8 - row;
-                file = col;
-            } else {
-                rank = row + 1;
-                file = 7 - col;
-            }
-
-            const name = files[file] + rank;
-            const piece = game.get(name);
-
-            const square = document.createElement("div");
-
-            square.className =
-                "square " +
-                ((rank + file) % 2 === 0 ? "dark" : "light");
-
-            if (selected === name)
-                square.classList.add("selected");
-
-            if (lastMove &&
-                (lastMove.from === name ||
-                 lastMove.to === name))
-                square.classList.add("last");
-
-            const move = legalMoves.find(m => m.to === name);
-
-            if (move)
-                square.classList.add(
-                    piece ? "capture" : "move"
-                );
-
-            if (piece)
-                square.appendChild(makePiece(piece));
-
-            square.addEventListener("click", () => {
-                clickSquare(name);
-            });
-
-            board.appendChild(square);
-        }
-    }
-
-    if (update) updateStatus();
-}
-
-// =====================================
-// MUTĂRILE JUCĂTORULUI
-// =====================================
+// -------------------------------
+// MUTAREA JUCĂTORULUI
+// -------------------------------
 
 function clickSquare(square) {
+  if (viewPly !== game.history().length) return;
+  if (game.game_over() || aiThinking || game.turn() !== playerColor) return;
 
-    if (game.game_over()) return;
-    if (aiThinking) return;
-    if (game.turn() !== playerColor) return;
+  const piece = game.get(square);
 
-    const piece = game.get(square);
+  if (selected) {
+    const move = legalMoves.find(m => m.to === square);
 
-    if (selected) {
+    if (move) {
+      const result = game.move({
+        from: selected,
+        to: square,
+        promotion: "q"
+      });
 
-        const move = legalMoves.find(m => m.to === square);
-
-        if (move) {
-
-            const result = game.move({
-                from: selected,
-                to: square,
-                promotion: "q"
-            });
-
-            if (result) {
-
-                lastMove = result;
-                selected = null;
-                legalMoves = [];
-
-                render();
-
-                if (!game.game_over()) {
-                    aiMove();
-                }
-
-                return;
-            }
-        }
-    }
-
-    if (piece && piece.color === playerColor) {
-
-        selected = square;
-
-        legalMoves = game.moves({
-            square: square,
-            verbose: true
-        });
-
-    } else {
-
+      if (result) {
+        lastMove = result;
         selected = null;
         legalMoves = [];
+        viewPly = game.history().length;
+        render();
+
+        if (!game.game_over()) aiMove();
+        return;
+      }
     }
+  }
 
-    render();
-}
-
-// =====================================
-// STATUS PARTIDĂ
-// =====================================
-
-function updateStatus() {
-
-    if (game.in_checkmate()) {
-
-        status.textContent =
-            game.turn() === playerColor
-            ? "ȘAH MAT! AI-ul a câștigat!"
-            : "ȘAH MAT! AI-ul a pierdut!";
-
-    } else if (game.in_draw()) {
-
-        status.textContent = "Remiză!";
-
-    } else if (aiThinking) {
-
-        status.textContent = "🤖 AI-ul gândește...";
-
-    } else {
-
-        status.textContent =
-            game.turn() === playerColor
-            ? "Rândul tău"
-            : "Rândul AI-ului" +
-              (game.in_check() ? " — ȘAH!" : "");
-
-    }
-}
-
-// =====================================
-// PARTIDĂ NOUĂ
-// =====================================
-
-function newGame() {
-
-    gameId++;
-
-    game.reset();
-
+  if (piece && piece.color === playerColor) {
+    selected = square;
+    legalMoves = game.moves({ square, verbose: true });
+  } else {
     selected = null;
     legalMoves = [];
-    lastMove = null;
-    aiThinking = false;
+  }
 
-    render();
-
-    // Dacă jucătorul a ales negrul,
-    // AI-ul începe cu albele.
-
-    if (playerColor === "b") {
-        aiMove();
-    }
+  render();
 }
 
-// =====================================
+// -------------------------------
+// MUTAREA AI
+// -------------------------------
+
+async function aiMove() {
+  if (game.game_over() || game.turn() !== aiColor || aiThinking) return;
+
+  aiThinking = true;
+  selected = null;
+  legalMoves = [];
+  statusEl.textContent = "🤖 AI-ul gândește...";
+  render();
+
+  const currentGame = gameId;
+
+  try {
+    let move;
+
+    if (difficulty === 1) {
+      // UȘOR: mutare aleatorie dintre mutările legale
+      const moves = game.moves({ verbose: true });
+      move = moves[Math.floor(Math.random() * moves.length)];
+    } else {
+      // MEDIU și GREU: doar Stockfish
+      const depth = difficulty === 2 ? 10 : 18;
+
+      const response = await fetch("/api/move", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fen: game.fen(),
+          depth
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || "Stockfish nu a putut calcula mutarea.");
+      }
+
+      const data = await response.json();
+      const uci = data.bestmove;
+
+      if (!uci || uci === "(none)") {
+        throw new Error("Stockfish nu a returnat o mutare.");
+      }
+
+      move = {
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci[4] || "q"
+      };
+    }
+
+    if (currentGame !== gameId) return;
+
+    const result = game.move({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion || "q"
+    });
+
+    if (!result) throw new Error("Mutarea AI nu este legală.");
+
+    lastMove = result;
+    viewPly = game.history().length;
+  } catch (error) {
+    console.error(error);
+    statusEl.textContent = "Eroare AI: " + error.message;
+  } finally {
+    if (currentGame === gameId) {
+      aiThinking = false;
+      render();
+    }
+  }
+}
+
+// -------------------------------
+// STATUS
+// -------------------------------
+
+function updateStatus() {
+  if (viewPly !== game.history().length) {
+    statusEl.textContent = "Vizualizezi o poziție anterioară";
+    return;
+  }
+
+  if (game.in_checkmate()) {
+    statusEl.textContent =
+      game.turn() === playerColor
+        ? "ȘAH MAT! AI-ul a câștigat!"
+        : "ȘAH MAT! AI-ul a pierdut!";
+  } else if (game.in_draw()) {
+    statusEl.textContent = "Remiză!";
+  } else if (aiThinking) {
+    statusEl.textContent = "🤖 AI-ul gândește...";
+  } else {
+    statusEl.textContent =
+      game.turn() === playerColor
+        ? "Rândul tău"
+        : "Rândul AI-ului" + (game.in_check() ? " — ȘAH!" : "");
+  }
+}
+
+// -------------------------------
+// CHAT GEMINI
+// -------------------------------
+
+function addChatMessage(who, text, isUser = false) {
+  const p = document.createElement("p");
+  p.className = "message" + (isUser ? " user" : "");
+
+  const strong = document.createElement("strong");
+  strong.textContent = who + ": ";
+
+  p.appendChild(strong);
+  p.appendChild(document.createTextNode(text));
+
+  const messages = document.getElementById("chatMessages");
+  messages.appendChild(p);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+async function sendChat() {
+  const input = document.getElementById("chatInput");
+  const sendButton = document.getElementById("sendChat");
+  const question = input.value.trim();
+
+  if (!question) return;
+
+  input.value = "";
+  sendButton.disabled = true;
+  addChatMessage("Tu", question, true);
+
+  const shownGame = getDisplayGame();
+  const moves = game.history().slice(0, viewPly);
+
+  try {
+    const response = await fetch("/api/gemini", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fen: shownGame.fen(),
+        moves,
+        question
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Chatul nu a putut răspunde.");
+    }
+
+    addChatMessage("Gemini", data.answer || "Nu am primit un răspuns.");
+  } catch (error) {
+    addChatMessage("Eroare", error.message);
+  } finally {
+    sendButton.disabled = false;
+  }
+}
+
+document.getElementById("chatInput").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendChat();
+  }
+});
+
+// -------------------------------
+// PARTIDĂ NOUĂ
+// -------------------------------
+
+function newGame() {
+  gameId++;
+  game.reset();
+
+  selected = null;
+  legalMoves = [];
+  lastMove = null;
+  aiThinking = false;
+  viewPly = 0;
+  arrows = [];
+
+  document.getElementById("chatMessages").innerHTML =
+    '<p class="message"><strong>Gemini:</strong> Partidă nouă! Întreabă-mă orice despre șah.</p>';
+
+  render();
+
+  if (playerColor === "b") aiMove();
+}
+
+// -------------------------------
 // PORNIRE
-// =====================================
+// -------------------------------
 
 chooseColor("w");
-
 </script>
-
 </body>
 </html>

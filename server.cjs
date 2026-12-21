@@ -7,45 +7,40 @@ const { GoogleGenAI } = require("@google/genai");
 const createStockfish = require("stockfish");
 
 const app = express();
-const path = require("path");
+const PORT = process.env.PORT || 3000;
 
+app.use(express.json({ limit: "32kb" }));
+
+// Pagina principală și fișierele jocului
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "tabla.html"));
 });
 
-app.use(express.json({ limit: "32kb" }));
 app.use(express.static(__dirname));
 
-if (!process.env.GEMINI_API_KEY) {
-  console.error("Lipsește GEMINI_API_KEY din fișierul .env");
-  process.exit(1);
-}
+// Gemini: cheia rămâne doar pe server
+const ai = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
+  : null;
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY
-});
-
+// -------------------------------
 // STOCKFISH
+// -------------------------------
+
 let engine;
 let engineQueue = Promise.resolve();
 let engineWaiters = [];
 
 function waitForEngine(pattern, timeout = 120000) {
   return new Promise((resolve, reject) => {
-    const waiter = {
-      pattern,
-      resolve,
-      reject
-    };
+    const waiter = { pattern, resolve, reject };
 
-    engineWaiters.push(waiter);
-
-    setTimeout(() => {
-      engineWaiters = engineWaiters.filter(
-        item => item !== waiter
-      );
+    waiter.timer = setTimeout(() => {
+      engineWaiters = engineWaiters.filter(item => item !== waiter);
       reject(new Error("Stockfish nu a răspuns la timp."));
     }, timeout);
+
+    engineWaiters.push(waiter);
   });
 }
 
@@ -54,12 +49,13 @@ function onEngineMessage(message) {
 
   for (const waiter of [...engineWaiters]) {
     if (waiter.pattern.test(line)) {
-      engineWaiters = engineWaiters.filter(
-        item => item !== waiter
-      );
+      clearTimeout(waiter.timer);
+      engineWaiters = engineWaiters.filter(item => item !== waiter);
       waiter.resolve(line);
     }
   }
+
+  if (line) console.log("[Stockfish]", line);
 }
 
 async function startEngine() {
@@ -69,12 +65,12 @@ async function startEngine() {
   engine.processCommand("uci");
   await uciReady;
 
+  engine.processCommand("setoption name Threads value 1");
+  engine.processCommand("setoption name Hash value 128");
+
   const ready = waitForEngine(/^readyok$/);
   engine.processCommand("isready");
   await ready;
-
-  engine.processCommand("setoption name Threads value 1");
-  engine.processCommand("setoption name Hash value 128");
 
   console.log("Stockfish este pornit!");
 }
@@ -85,28 +81,38 @@ function runEngine(task) {
   return job;
 }
 
+// -------------------------------
+// MUTAREA STOCKFISH
+// -------------------------------
+
 app.post("/api/move", async (req, res) => {
   try {
-    const { fen, depth = 15 } = req.body;
+    const { fen, depth = 12 } = req.body || {};
+    const searchDepth = Number(depth);
 
     if (
       typeof fen !== "string" ||
       fen.length > 200 ||
-      !/^[1-25]$/.test(String(depth))
+      !Number.isInteger(searchDepth) ||
+      searchDepth < 1 ||
+      searchDepth > 25
     ) {
       return res.status(400).json({
         error: "Poziție sau adâncime invalidă."
       });
     }
 
+    if (!engine) {
+      return res.status(503).json({
+        error: "Stockfish nu este încă pornit."
+      });
+    }
+
     const result = await runEngine(async () => {
       engine.processCommand(`position fen ${fen}`);
 
-      const bestMovePromise = waitForEngine(
-        /^bestmove\s+\S+/
-      );
-
-      engine.processCommand(`go depth ${Number(depth)}`);
+      const bestMovePromise = waitForEngine(/^bestmove\s+\S+/);
+      engine.processCommand(`go depth ${searchDepth}`);
 
       const line = await bestMovePromise;
       const match = line.match(
@@ -121,17 +127,26 @@ app.post("/api/move", async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error(error);
+    console.error("Eroare Stockfish:", error);
     res.status(500).json({
-      error: "Eroare la analiza Stockfish."
+      error: "Eroare la calcularea mutării."
     });
   }
 });
 
-// GEMINI
+// -------------------------------
+// CHAT GEMINI
+// -------------------------------
+
 app.post("/api/gemini", async (req, res) => {
   try {
-    const { fen, moves = [], question } = req.body;
+    if (!ai) {
+      return res.status(503).json({
+        error: "Chatul Gemini nu este configurat pe server."
+      });
+    }
+
+    const { fen, moves = [], question } = req.body || {};
 
     if (
       typeof fen !== "string" ||
@@ -148,13 +163,10 @@ app.post("/api/gemini", async (req, res) => {
     }
 
     const prompt = `
-Ești un antrenor de șah prietenos și foarte bun.
-Răspunde în limba română.
-Explică clar, pe înțelesul unui jucător începător sau intermediar.
-Nu inventa mutări și nu pretinde că ai calculat exact
-ceea ce nu ai verificat.
+Ești un antrenor de șah prietenos.
+Răspunde în limba română, clar și pe înțelesul unui începător.
 
-Poziția actuală FEN:
+Poziția FEN:
 ${fen}
 
 Istoricul mutărilor:
@@ -163,9 +175,10 @@ ${moves.join(" ") || "Partidă nouă"}
 Întrebarea jucătorului:
 ${question}
 
-Explică poziția și oferă sfaturi concrete.
-Dacă întrebarea cere o mutare, precizează că mutarea trebuie
-verificată cu motorul Stockfish.
+Explică poziția și mutările relevante.
+Nu inventa mutări și nu pretinde că ai verificat o variantă
+cu Stockfish. Dacă propui o mutare, spune că trebuie verificată
+cu motorul de șah.
 `;
 
     const response = await ai.models.generateContent({
@@ -177,19 +190,21 @@ verificată cu motorul Stockfish.
       answer: response.text || "Nu am primit un răspuns."
     });
   } catch (error) {
-    console.error(error);
+    console.error("Eroare Gemini:", error);
     res.status(500).json({
       error: "Gemini nu a putut răspunde momentan."
     });
   }
 });
 
-const PORT = process.env.PORT || 3000;
+// -------------------------------
+// PORNIRE SERVER
+// -------------------------------
 
 startEngine()
   .then(() => {
-    app.listen(PORT, () => {
-      console.log(`Jocul este disponibil la http://localhost:${PORT}`);
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server pornit pe portul ${PORT}`);
     });
   })
   .catch(error => {
