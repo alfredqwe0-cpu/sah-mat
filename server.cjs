@@ -461,7 +461,7 @@ function analyzeMovesParallel(
 
     const workerCount = Math.max(
       1,
-      Math.min(8, cpuCount, moves.length)
+      Math.min(4, cpuCount, moves.length)
     );
 
     const results = new Map();
@@ -471,7 +471,7 @@ function analyzeMovesParallel(
     let finished = false;
 
     const startTime = Date.now();
-    const timeLimit = 25000;
+    const timeLimit = 12000;
 
     function finish() {
       if (finished) return;
@@ -584,8 +584,8 @@ async function chooseMove(fen, difficulty) {
 
   const depth = difficulty === "hard" ? 3 : 2;
 
-  // Buget per mutare, nu împărțit la numărul de mutări.
-  const nodesPerMove = difficulty === "hard" ? 3000 : 1200;
+  // Buget optimizat pentru viteză.
+  const nodesPerMove = difficulty === "hard" ? 1800 : 700;
 
   const analysis = await analyzeMovesParallel(
     fenBefore,
@@ -739,8 +739,6 @@ function analyzeGameMoves(pgn) {
       throw new Error("Partida conține o mutare ilegală.");
     }
 
-    // Evaluăm mutarea jucată la aceeași adâncime
-    // folosită pentru mutarea considerată cea mai bună.
     const actualBudget = {
       nodes: 0,
       maxNodes: 35
@@ -1135,8 +1133,8 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log("================================");
   console.log("Server pornit pe portul " + PORT);
   console.log("Analiză variante: PARALELĂ");
-  console.log("Workeri maximi: 8");
-  console.log("Timp maxim de gândire: 25 secunde");
+  console.log("Workeri maximi: 4");
+  console.log("Timp maxim de gândire: 12 secunde");
   console.log("Stockfish: dezactivat");
   console.log("Gemini: chat și explicații");
   console.log("Baza de date: SQLite");
