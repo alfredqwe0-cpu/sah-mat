@@ -11,21 +11,15 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: "32kb" }));
 
-// Pagina principală și fișierele jocului
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "tabla.html"));
 });
 
 app.use(express.static(__dirname));
 
-// Gemini: cheia rămâne doar pe server
 const ai = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   : null;
-
-// -------------------------------
-// STOCKFISH
-// -------------------------------
 
 let engine;
 let engineQueue = Promise.resolve();
@@ -81,10 +75,6 @@ function runEngine(task) {
   return job;
 }
 
-// -------------------------------
-// MUTAREA STOCKFISH
-// -------------------------------
-
 app.post("/api/move", async (req, res) => {
   try {
     const { fen, depth = 12 } = req.body || {};
@@ -134,10 +124,6 @@ app.post("/api/move", async (req, res) => {
   }
 });
 
-// -------------------------------
-// CHAT GEMINI
-// -------------------------------
-
 app.post("/api/gemini", async (req, res) => {
   try {
     if (!ai) {
@@ -146,13 +132,20 @@ app.post("/api/gemini", async (req, res) => {
       });
     }
 
-    const { fen, moves = [], question } = req.body || {};
+    const {
+      fen,
+      moves = [],
+      question,
+      language = "Romanian"
+    } = req.body || {};
 
     if (
       typeof fen !== "string" ||
       fen.length > 200 ||
       typeof question !== "string" ||
       question.length > 1000 ||
+      typeof language !== "string" ||
+      language.length > 60 ||
       !Array.isArray(moves) ||
       moves.length > 300 ||
       !moves.every(m => typeof m === "string" && m.length <= 20)
@@ -164,7 +157,9 @@ app.post("/api/gemini", async (req, res) => {
 
     const prompt = `
 Ești un antrenor de șah prietenos.
-Răspunde în limba română, clar și pe înțelesul unui începător.
+Răspunde exclusiv în limba ${language}.
+Explică clar și pe înțelesul unui începător.
+Nu inventa mutări și nu pretinde că ai verificat o variantă cu Stockfish.
 
 Poziția FEN:
 ${fen}
@@ -176,9 +171,8 @@ ${moves.join(" ") || "Partidă nouă"}
 ${question}
 
 Explică poziția și mutările relevante.
-Nu inventa mutări și nu pretinde că ai verificat o variantă
-cu Stockfish. Dacă propui o mutare, spune că trebuie verificată
-cu motorul de șah.
+Dacă propui o mutare, precizează că este o sugestie explicativă
+și nu o analiză confirmată de motor.
 `;
 
     const response = await ai.models.generateContent({
@@ -197,9 +191,79 @@ cu motorul de șah.
   }
 });
 
-// -------------------------------
-// PORNIRE SERVER
-// -------------------------------
+app.post("/api/analyze", async (req, res) => {
+  try {
+    if (!ai) {
+      return res.status(503).json({
+        error: "Analiza Gemini nu este configurată pe server."
+      });
+    }
+
+    const {
+      pgn,
+      moves = [],
+      result,
+      language = "Romanian"
+    } = req.body || {};
+
+    if (
+      typeof pgn !== "string" ||
+      pgn.length > 12000 ||
+      typeof result !== "string" ||
+      result.length > 120 ||
+      typeof language !== "string" ||
+      language.length > 60 ||
+      !Array.isArray(moves) ||
+      moves.length > 300 ||
+      !moves.every(m => typeof m === "string" && m.length <= 20)
+    ) {
+      return res.status(400).json({
+        error: "Date invalide pentru analiză."
+      });
+    }
+
+    const prompt = `
+Ești un antrenor de șah.
+Scrie exclusiv în limba ${language}.
+Analizează partida într-un mod educativ, prietenos și potrivit
+unui începător.
+
+Nu inventa evaluări numerice Stockfish și nu afirma că ai rulat motorul.
+Dacă nu poți demonstra că o mutare este o greșeală tactică,
+formulează prudent: "ar putea fi o mutare mai puțin precisă".
+
+Include:
+1. Rezultatul și un rezumat al partidei.
+2. 2-4 momente importante, cu numărul mutării dacă se poate identifica.
+3. Ce a făcut bine jucătorul.
+4. Ce putea îmbunătăți, cu explicații simple.
+5. Trei sfaturi concrete pentru următoarea partidă.
+
+Rezultat:
+${result}
+
+Mutări SAN:
+${moves.join(" ")}
+
+PGN:
+${pgn}
+`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: prompt
+    });
+
+    res.json({
+      analysis: response.text || "Nu am primit analiza."
+    });
+  } catch (error) {
+    console.error("Eroare analiză:", error);
+    res.status(500).json({
+      error: "Analiza partidei nu a putut fi generată."
+    });
+  }
+});
 
 startEngine()
   .then(() => {

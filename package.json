@@ -1,16 +1,18 @@
 
 {
-    "name": "sah-ai",
-    "version": "1.0.0",
-    "private": true,
-    "scripts": {
-      "start": "node server.cjs"
-    },
-    "dependencies": {
-      "@google/genai": "^3.12.0",
-      "dotenv": "^16.4.7",
-      "express": "^5.1.0",
-      "stockfish": "^19.0.2"
-    }
+  "name": "sah-ai",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.cjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@google/genai": "^3.0.0",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "stockfish": "^19.0.2"
   }
-  
+}
