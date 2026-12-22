@@ -5,7 +5,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Șah cu AI</title>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 
 <style>
@@ -136,6 +135,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   touch-action: manipulation;
 }
 
+/* CULORILE CORECTE ALE TABLEI */
 .light { background: #f0d9b5; }
 .dark { background: #b58863; }
 
@@ -308,8 +308,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     <p class="small-note">Limba aleasă va fi folosită pentru chat și analiza partidei. Meniurile tablei rămân în română.</p>
   </div>
 </div>
-<div class="container" id="gameContainer" style="display:none">
 
+<div class="container" id="gameContainer" style="display:none">
   <aside class="sidebar">
     <h2>♟ Joc de șah</h2>
 
@@ -341,11 +341,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
       <div class="coord-files" id="coordFiles" aria-hidden="true"></div>
       <div class="coord-ranks" id="coordRanks" aria-hidden="true"></div>
 
-      <svg class="arrow-layer" id="arrowLayer" viewBox="0 0 8 8"
-           preserveAspectRatio="none">
+      <svg class="arrow-layer" id="arrowLayer" viewBox="0 0 8 8" preserveAspectRatio="none">
         <defs>
-          <marker id="arrowHead" markerWidth=".6" markerHeight=".6"
-                  refX=".45" refY=".3" orient="auto">
+          <marker id="arrowHead" markerWidth=".6" markerHeight=".6" refX=".45" refY=".3" orient="auto">
             <path d="M0,0 L0.6,0.3 L0,0.6 Z" fill="#22aaff"/>
           </marker>
         </defs>
@@ -364,9 +362,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
       <button onclick="nextMove()" title="Înainte">▶</button>
     </div>
 
-    <button style="width:100%;margin-top:7px" onclick="goToLatest()">
-      Ultima poziție
-    </button>
+    <button style="width:100%;margin-top:7px" onclick="goToLatest()">Ultima poziție</button>
 
     <p id="historyInfo" class="small-note">
       Selectează o mutare pentru a vedea poziția de atunci.
@@ -380,7 +376,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     <div class="chat">
       <h2>💬 Chat Gemini</h2>
       <div id="chatMessages" class="chat-messages">
-
         <p class="message"><strong>Gemini:</strong> Salut! Întreabă-mă despre poziție sau despre o mutare din istoric.</p>
       </div>
 
@@ -388,7 +383,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
       <button id="sendChat" onclick="sendChat()">Trimite întrebarea</button>
 
       <p class="small-note">
-        Gemini explică partida. Stockfish este cel care calculează mutările la nivelurile Mediu și Greu.
+        Gemini explică partida. Motorul de șah calculează mutările la nivelurile Mediu și Greu.
       </p>
     </div>
   </aside>
@@ -451,11 +446,14 @@ const LANGUAGES = [
 
 function initLanguageSelector() {
   const select = document.getElementById("languageSelect");
+
   LANGUAGES.forEach(([english, native]) => {
     const option = document.createElement("option");
     option.value = english;
     option.textContent = native + " — " + english;
+
     if (english === "Romanian") option.selected = true;
+
     select.appendChild(option);
   });
 }
@@ -468,10 +466,7 @@ function startGame() {
   newGame();
 }
 
-// -------------------------------
 // PIESE
-// -------------------------------
-
 function makePiece(piece) {
   const image = document.createElement("img");
   image.className = "piece";
@@ -482,10 +477,7 @@ function makePiece(piece) {
   return image;
 }
 
-// -------------------------------
-// ISTORIC ȘI POZIȚIA AFIȘATĂ
-// -------------------------------
-
+// ISTORIC
 function getHistory() {
   return game.history();
 }
@@ -555,10 +547,7 @@ function renderHistory() {
       : "Afișezi poziția după " + viewPly + " mutări.";
 }
 
-// -------------------------------
-// DESENARE TABLĂ
-// -------------------------------
-
+// COORDONATE
 function renderCoordinates() {
   const files = "abcdefgh";
   const fileOrder = playerColor === "w" ? files : [...files].reverse().join("");
@@ -580,6 +569,7 @@ function renderCoordinates() {
   }
 }
 
+// DESENARE TABLĂ
 function render() {
   const shownGame = getDisplayGame();
   board.innerHTML = "";
@@ -637,10 +627,7 @@ function render() {
   updateStatus();
 }
 
-// -------------------------------
 // SĂGEȚI
-// -------------------------------
-
 function squareCoordinates(square) {
   const file = square.charCodeAt(0) - 97;
   const rank = Number(square[1]);
@@ -705,10 +692,7 @@ function clearArrows() {
   renderArrows();
 }
 
-// -------------------------------
-// ALEGERE CULOARE ȘI DIFICULTATE
-// -------------------------------
-
+// CULOARE ȘI DIFICULTATE
 function chooseColor(color) {
   playerColor = color;
   aiColor = color === "w" ? "b" : "w";
@@ -722,10 +706,7 @@ function chooseColor(color) {
   newGame();
 }
 
-// -------------------------------
 // MUTAREA JUCĂTORULUI
-// -------------------------------
-
 function clickSquare(square) {
   if (viewPly !== game.history().length) return;
   if (game.game_over() || aiThinking || game.turn() !== playerColor) return;
@@ -774,10 +755,7 @@ function setDifficulty(level) {
   document.getElementById("hardBtn").classList.toggle("active", level === 3);
 }
 
-// -------------------------------
 // MUTAREA AI
-// -------------------------------
-
 async function aiMove() {
   if (game.game_over() || game.turn() !== aiColor || aiThinking) return;
 
@@ -793,12 +771,9 @@ async function aiMove() {
     let move;
 
     if (difficulty === 1) {
-      // UȘOR: mutare aleatorie dintre mutările legale
       const moves = game.moves({ verbose: true });
       move = moves[Math.floor(Math.random() * moves.length)];
     } else {
-      // MEDIU: buget de 10 variante; GREU: buget de 1000 variante.
-      // Motorul propriu de pe server alege mutarea; Stockfish nu este folosit.
       const response = await fetch("/api/move", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -810,13 +785,13 @@ async function aiMove() {
       });
 
       const data = await response.json().catch(() => ({}));
+
       if (!response.ok) {
         throw new Error(data.error || "Motorul de șah nu a putut calcula mutarea.");
       }
 
-      // Acceptăm formatele uzuale trimise de server: {move:"e2e4"},
-      // {bestmove:"e2e4"} sau {move:{from:"e2",to:"e4"}}.
       const answer = data.move ?? data.bestmove ?? data.uci;
+
       if (answer && typeof answer === "object") {
         move = {
           from: answer.from,
@@ -857,10 +832,7 @@ async function aiMove() {
   }
 }
 
-// -------------------------------
 // STATUS
-// -------------------------------
-
 function updateStatus() {
   if (viewPly !== game.history().length) {
     statusEl.textContent = "Vizualizezi o poziție anterioară";
@@ -888,10 +860,7 @@ function updateStatus() {
   }
 }
 
-// -------------------------------
 // CHAT GEMINI
-// -------------------------------
-
 function addChatMessage(who, text, isUser = false) {
   const p = document.createElement("p");
   p.className = "message" + (isUser ? " user" : "");
@@ -954,10 +923,13 @@ document.getElementById("chatInput").addEventListener("keydown", event => {
   }
 });
 
+// ANALIZA FINALĂ
 async function analyzeFinalGame() {
   if (!game.game_over() || analysisRequested) return;
+
   const button = document.getElementById("analyzeGameBtn");
   const output = document.getElementById("finalAnalysis");
+
   analysisRequested = true;
   button.disabled = true;
   button.textContent = "Se analizează...";
@@ -977,8 +949,13 @@ async function analyzeFinalGame() {
         language: selectedLanguage
       })
     });
+
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Analiza nu a putut fi generată.");
+
+    if (!response.ok) {
+      throw new Error(data.error || "Analiza nu a putut fi generată.");
+    }
+
     output.textContent = data.analysis || "Nu am primit analiza.";
   } catch (error) {
     output.textContent = "Eroare: " + error.message;
@@ -989,10 +966,7 @@ async function analyzeFinalGame() {
   }
 }
 
-// -------------------------------
 // PARTIDĂ NOUĂ
-// -------------------------------
-
 function newGame() {
   gameId++;
   game.reset();
@@ -1004,6 +978,7 @@ function newGame() {
   viewPly = 0;
   arrows = [];
   analysisRequested = false;
+
   document.getElementById("finalAnalysis").style.display = "none";
   document.getElementById("finalAnalysis").textContent = "";
   document.getElementById("analyzeGameBtn").disabled = false;
@@ -1018,12 +993,10 @@ function newGame() {
   if (playerColor === "b") aiMove();
 }
 
-// -------------------------------
 // PORNIRE
-// -------------------------------
-
 initLanguageSelector();
 chooseColor("w");
+
 document.getElementById("gameContainer").style.display = "none";
 document.getElementById("startScreen").style.display = "flex";
 </script>
