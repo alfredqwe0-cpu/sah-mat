@@ -1,7 +1,7 @@
 
 {
   "name": "sah-ai",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "start": "node server.cjs"
@@ -11,8 +11,9 @@
   },
   "dependencies": {
     "@google/genai": "^3.0.0",
+    "better-sqlite3": "^12.0.0",
+    "chess.js": "^1.4.0",
     "dotenv": "^16.4.7",
-    "express": "^5.1.0",
-    "stockfish": "^19.0.2"
+    "express": "^5.1.0"
   }
 }

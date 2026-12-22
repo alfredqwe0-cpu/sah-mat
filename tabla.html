@@ -83,7 +83,37 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   position: relative;
   aspect-ratio: 1;
   border: 8px solid #49301d;
+  padding: 18px;
+  background: #49301d;
   box-shadow: 0 8px 25px #0009;
+}
+
+.coord-files, .coord-ranks {
+  position: absolute;
+  color: #ead2b0;
+  font-size: clamp(9px, 1.8vw, 13px);
+  font-weight: bold;
+  pointer-events: none;
+  user-select: none;
+  display: grid;
+  text-align: center;
+  align-items: center;
+}
+
+.coord-files {
+  left: 18px;
+  bottom: 0;
+  width: calc(100% - 36px);
+  height: 18px;
+  grid-template-columns: repeat(8, 1fr);
+}
+
+.coord-ranks {
+  left: 0;
+  top: 18px;
+  width: 18px;
+  height: calc(100% - 36px);
+  grid-template-rows: repeat(8, 1fr);
 }
 
 .board {
@@ -142,9 +172,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 .arrow-layer {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: 18px;
+  width: calc(100% - 36px);
+  height: calc(100% - 36px);
   pointer-events: none;
   z-index: 5;
 }
@@ -308,6 +338,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
     <div class="board-wrap" id="boardWrap">
       <div class="board" id="board"></div>
+      <div class="coord-files" id="coordFiles" aria-hidden="true"></div>
+      <div class="coord-ranks" id="coordRanks" aria-hidden="true"></div>
 
       <svg class="arrow-layer" id="arrowLayer" viewBox="0 0 8 8"
            preserveAspectRatio="none">
@@ -527,9 +559,31 @@ function renderHistory() {
 // DESENARE TABLĂ
 // -------------------------------
 
+function renderCoordinates() {
+  const files = "abcdefgh";
+  const fileOrder = playerColor === "w" ? files : [...files].reverse().join("");
+  const rankOrder = playerColor === "w" ? "87654321" : "12345678";
+
+  document.getElementById("coordFiles").textContent = "";
+  document.getElementById("coordRanks").textContent = "";
+
+  for (const letter of fileOrder) {
+    const label = document.createElement("span");
+    label.textContent = letter;
+    document.getElementById("coordFiles").appendChild(label);
+  }
+
+  for (const number of rankOrder) {
+    const label = document.createElement("span");
+    label.textContent = number;
+    document.getElementById("coordRanks").appendChild(label);
+  }
+}
+
 function render() {
   const shownGame = getDisplayGame();
   board.innerHTML = "";
+  renderCoordinates();
 
   const files = "abcdefgh";
 
@@ -743,35 +797,41 @@ async function aiMove() {
       const moves = game.moves({ verbose: true });
       move = moves[Math.floor(Math.random() * moves.length)];
     } else {
-      // MEDIU și GREU: doar Stockfish
-      const depth = difficulty === 2 ? 10 : 18;
-
+      // MEDIU: buget de 10 variante; GREU: buget de 1000 variante.
+      // Motorul propriu de pe server alege mutarea; Stockfish nu este folosit.
       const response = await fetch("/api/move", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fen: game.fen(),
-          depth
+          difficulty: difficulty === 2 ? "medium" : "hard",
+          variants: difficulty === 2 ? 10 : 1000
         })
       });
 
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || "Stockfish nu a putut calcula mutarea.");
+        throw new Error(data.error || "Motorul de șah nu a putut calcula mutarea.");
       }
 
-      const data = await response.json();
-      const uci = data.bestmove;
-
-      if (!uci || uci === "(none)") {
-        throw new Error("Stockfish nu a returnat o mutare.");
+      // Acceptăm formatele uzuale trimise de server: {move:"e2e4"},
+      // {bestmove:"e2e4"} sau {move:{from:"e2",to:"e4"}}.
+      const answer = data.move ?? data.bestmove ?? data.uci;
+      if (answer && typeof answer === "object") {
+        move = {
+          from: answer.from,
+          to: answer.to,
+          promotion: answer.promotion || "q"
+        };
+      } else if (typeof answer === "string" && answer.length >= 4 && answer !== "(none)") {
+        move = {
+          from: answer.slice(0, 2),
+          to: answer.slice(2, 4),
+          promotion: answer[4] || "q"
+        };
+      } else {
+        throw new Error("Motorul nu a returnat o mutare validă.");
       }
-
-      move = {
-        from: uci.slice(0, 2),
-        to: uci.slice(2, 4),
-        promotion: uci[4] || "q"
-      };
     }
 
     if (currentGame !== gameId) return;
