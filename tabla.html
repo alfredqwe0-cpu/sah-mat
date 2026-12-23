@@ -7,364 +7,68 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 
 <style>
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: #262421;
-  color: white;
-  font-family: Arial, sans-serif;
-  padding: 18px;
-}
-
-.container {
-  max-width: 1400px;
-  margin: auto;
-  display: grid;
-  grid-template-columns: 180px minmax(280px, 600px) minmax(250px, 340px);
-  justify-content: center;
-  align-items: start;
-  gap: 22px;
-}
-
-.sidebar, .panel {
-  background: #312e2b;
-  border-radius: 12px;
-  padding: 15px;
-}
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-h1 { margin: 0 0 10px; text-align: center; }
-h2 { font-size: 20px; margin: 0 0 8px; }
-h3 { font-size: 15px; margin: 12px 0 3px; }
-
-button {
-  border: 0;
-  border-radius: 7px;
-  padding: 11px;
-  color: white;
-  background: #484541;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-button:hover { filter: brightness(1.2); }
-button.active { background: #81b64c; color: #17200e; }
-button:disabled { opacity: .5; cursor: not-allowed; }
-
-#playerInfo, #status {
-  color: #ddd;
-  font-size: 14px;
-  text-align: center;
-}
-
-.game {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-#status {
-  min-height: 24px;
-  margin: 8px;
-}
-
-.board-wrap {
-  width: min(100%, 600px);
-  position: relative;
-  aspect-ratio: 1;
-  border: 8px solid #49301d;
-  padding: 18px;
-  background: #49301d;
-  box-shadow: 0 8px 25px #0009;
-}
-
-.coord-files, .coord-ranks {
-  position: absolute;
-  color: #ead2b0;
-  font-size: clamp(9px, 1.8vw, 13px);
-  font-weight: bold;
-  pointer-events: none;
-  user-select: none;
-  display: grid;
-  text-align: center;
-  align-items: center;
-}
-
-.coord-files {
-  left: 18px;
-  bottom: 0;
-  width: calc(100% - 36px);
-  height: 18px;
-  grid-template-columns: repeat(8, 1fr);
-}
-
-.coord-ranks {
-  left: 0;
-  top: 18px;
-  width: 18px;
-  height: calc(100% - 36px);
-  grid-template-rows: repeat(8, 1fr);
-}
-
-.board {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr);
-}
-
-.square {
-  min-width: 0;
-  min-height: 0;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  user-select: none;
-  touch-action: manipulation;
-}
-
-/* CULORILE INVERSATE ALE TABLEI */
-.light { background: #b58863; }
-.dark { background: #f0d9b5; }
-
-.piece {
-  width: 88%;
-  height: 88%;
-  object-fit: contain;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.selected { background: #f7ec59 !important; }
-
-.move::after {
-  content: "";
-  position: absolute;
-  width: 25%;
-  height: 25%;
-  border-radius: 50%;
-  background: #0005;
-}
-
-.capture::after {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border: 5px solid #0005;
-  border-radius: 50%;
-}
-
-.last {
-  background-image: linear-gradient(#ffff0044, #ffff0044);
-}
-
-.arrow-layer {
-  position: absolute;
-  inset: 18px;
-  width: calc(100% - 36px);
-  height: calc(100% - 36px);
-  pointer-events: none;
-  z-index: 5;
-}
-
-.arrow-line {
-  stroke: #22aaff;
-  stroke-width: .13;
-  stroke-linecap: round;
-  opacity: .85;
-  marker-end: url(#arrowHead);
-}
-
-.history {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
-  max-height: 230px;
-  overflow-y: auto;
-  margin: 10px 0;
-}
-
-.history button {
-  text-align: left;
-  padding: 8px;
-  background: #403d39;
-}
-
-.history button.current {
-  background: #81b64c;
-  color: #17200e;
-}
-
-.nav-buttons {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-}
-
-.chat {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 15px;
-}
-
-.chat-messages {
-  min-height: 100px;
-  height: 220px;
-  overflow-y: auto;
-  background: #242220;
-  border-radius: 8px;
-  padding: 9px;
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.message {
-  margin: 0 0 10px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.message strong { color: #a8d875; }
-.message.user strong { color: #8fcaff; }
-
-.chat textarea {
-  width: 100%;
-  min-height: 65px;
-  resize: vertical;
-  border: 1px solid #555;
-  border-radius: 7px;
-  background: #242220;
-  color: white;
-  padding: 9px;
-  font: inherit;
-}
-
-.small-note {
-  font-size: 12px;
-  color: #bbb;
-  line-height: 1.4;
-}
-
-#finalAnalysis {
-  white-space: normal;
-  height: auto;
-  max-height: 600px;
-  overflow-y: auto;
-}
-
-.analysis-summary {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 7px;
-  margin: 10px 0;
-}
-
-.analysis-stat {
-  background: #242220;
-  border-radius: 7px;
-  padding: 9px;
-  text-align: center;
-  font-size: 13px;
-}
-
-.analysis-stat strong {
-  display: block;
-  font-size: 20px;
-  margin-bottom: 4px;
-}
-
-.analysis-table-wrap {
-  overflow-x: auto;
-  margin: 10px 0;
-}
-
-.analysis-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-  min-width: 420px;
-}
-
-.analysis-table th,
-.analysis-table td {
-  border-bottom: 1px solid #514d48;
-  padding: 8px 5px;
-  text-align: left;
-}
-
-.analysis-table th { color: #b9d995; }
-
-.grade {
-  display: inline-block;
-  padding: 4px 6px;
-  border-radius: 5px;
-  background: #484541;
-  font-weight: bold;
-}
-
-.grade.good { color: #a8e68a; }
-.grade.warning { color: #ffd36a; }
-.grade.bad { color: #ff9a79; }
-
-.analysis-explanation {
-  background: #242220;
-  border-radius: 8px;
-  padding: 10px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 13px;
-}
-
-@media (max-width: 950px) {
-  .container {
-    grid-template-columns: 160px minmax(280px, 600px);
-  }
-  .right-panel {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-}
-
-@media (max-width: 650px) {
-  body { padding: 8px; }
-
-  .container {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
-
-  .game { order: 1; }
-  .sidebar { order: 2; }
-  .right-panel { order: 3; }
-
-  .sidebar {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .sidebar h2,
-  .sidebar h3,
-  #playerInfo,
-  .sidebar .full {
-    grid-column: 1 / -1;
-  }
-
-  .board-wrap { width: min(94vw, 600px); }
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#262421;color:white;font-family:Arial,sans-serif;padding:18px}
+.container{max-width:1400px;margin:auto;display:grid;grid-template-columns:180px minmax(280px,600px) minmax(250px,340px);justify-content:center;align-items:start;gap:22px}
+.sidebar,.panel{background:#312e2b;border-radius:12px;padding:15px}
+.sidebar{display:flex;flex-direction:column;gap:10px}
+h1{margin:0 0 10px;text-align:center}
+h2{font-size:20px;margin:0 0 8px}
+h3{font-size:15px;margin:12px 0 3px}
+button{border:0;border-radius:7px;padding:11px;color:white;background:#484541;cursor:pointer;font-size:14px}
+button:hover{filter:brightness(1.2)}
+button.active{background:#81b64c;color:#17200e}
+button:disabled{opacity:.5;cursor:not-allowed}
+#playerInfo,#status{color:#ddd;font-size:14px;text-align:center}
+.game{min-width:0;display:flex;flex-direction:column;align-items:center}
+#status{min-height:24px;margin:8px}
+.board-wrap{width:min(100%,600px);position:relative;aspect-ratio:1;border:8px solid #49301d;padding:18px;background:#49301d;box-shadow:0 8px 25px #0009}
+.coord-files,.coord-ranks{position:absolute;color:#ead2b0;font-size:clamp(9px,1.8vw,13px);font-weight:bold;pointer-events:none;user-select:none;display:grid;text-align:center;align-items:center}
+.coord-files{left:18px;bottom:0;width:calc(100% - 36px);height:18px;grid-template-columns:repeat(8,1fr)}
+.coord-ranks{left:0;top:18px;width:18px;height:calc(100% - 36px);grid-template-rows:repeat(8,1fr)}
+.board{width:100%;height:100%;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
+.square{min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;touch-action:manipulation}
+.light{background:#b58863}
+.dark{background:#f0d9b5}
+.piece{width:88%;height:88%;object-fit:contain;pointer-events:none;z-index:2}
+.selected{background:#f7ec59!important}
+.move::after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#0005}
+.capture::after{content:"";position:absolute;inset:3px;border:5px solid #0005;border-radius:50%}
+.last{background-image:linear-gradient(#ffff0044,#ffff0044)}
+.arrow-layer{position:absolute;inset:18px;width:calc(100% - 36px);height:calc(100% - 36px);pointer-events:none;z-index:5}
+.arrow-line{stroke:#22aaff;stroke-width:.13;stroke-linecap:round;opacity:.85;marker-end:url(#arrowHead)}
+.history{display:grid;grid-template-columns:1fr 1fr;gap:5px;max-height:230px;overflow-y:auto;margin:10px 0}
+.history button{text-align:left;padding:8px;background:#403d39}
+.history button.current{background:#81b64c;color:#17200e}
+.nav-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.chat{display:flex;flex-direction:column;gap:8px;margin-top:15px}
+.chat-messages{min-height:100px;height:220px;overflow-y:auto;background:#242220;border-radius:8px;padding:9px;font-size:13px;line-height:1.45}
+.message{margin:0 0 10px;overflow-wrap:anywhere;white-space:pre-wrap}
+.message strong{color:#a8d875}
+.message.user strong{color:#8fcaff}
+.chat textarea{width:100%;min-height:65px;resize:vertical;border:1px solid #555;border-radius:7px;background:#242220;color:white;padding:9px;font:inherit}
+.small-note{font-size:12px;color:#bbb;line-height:1.4}
+#finalAnalysis{white-space:normal;height:auto;max-height:600px;overflow-y:auto}
+.analysis-summary{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:10px 0}
+.analysis-stat{background:#242220;border-radius:7px;padding:9px;text-align:center;font-size:13px}
+.analysis-stat strong{display:block;font-size:20px;margin-bottom:4px}
+.analysis-table-wrap{overflow-x:auto;margin:10px 0}
+.analysis-table{width:100%;border-collapse:collapse;font-size:12px;min-width:420px}
+.analysis-table th,.analysis-table td{border-bottom:1px solid #514d48;padding:8px 5px;text-align:left}
+.analysis-table th{color:#b9d995}
+.grade{display:inline-block;padding:4px 6px;border-radius:5px;background:#484541;font-weight:bold}
+.grade.good{color:#a8e68a}
+.grade.warning{color:#ffd36a}
+.grade.bad{color:#ff9a79}
+.analysis-explanation{background:#242220;border-radius:8px;padding:10px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+@media(max-width:950px){.container{grid-template-columns:160px minmax(280px,600px)}.right-panel{grid-column:1/-1;width:100%}}
+@media(max-width:650px){
+ body{padding:8px}
+ .container{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+ .game{order:1}.sidebar{order:2}.right-panel{order:3}
+ .sidebar{display:grid;grid-template-columns:1fr 1fr}
+ .sidebar h2,.sidebar h3,#playerInfo,.sidebar .full{grid-column:1/-1}
+ .board-wrap{width:min(94vw,600px)}
 }
 </style>
 </head>
@@ -374,19 +78,17 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 <div id="startScreen" style="position:fixed;inset:0;z-index:20;background:#262421;display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="width:min(100%,460px);background:#312e2b;padding:28px;border-radius:16px;text-align:center">
     <h1>♟ ȘAH CU AI</h1>
-    <p>Alege limba în care vrei să vorbești cu Gemini și să primești analiza finală.</p>
+    <p>Alege limba în care vrei să fie afișată interfața și să vorbești cu Gemini.</p>
     <label for="languageSelect" style="display:block;text-align:left;margin:18px 0 7px">Limba</label>
     <select id="languageSelect" style="width:100%;padding:12px;border-radius:7px;background:#242220;color:white;border:1px solid #666;font-size:16px"></select>
     <button id="startButton" style="width:100%;margin-top:14px;background:#81b64c;color:#17200e;font-weight:bold" onclick="startGame()">START</button>
-    <p class="small-note">Limba aleasă va fi folosită pentru chat și analiza partidei. Meniurile tablei rămân în română.</p>
+    <p class="small-note">Limba aleasă va fi folosită pentru interfață, chat și analiza partidei.</p>
   </div>
 </div>
 
 <div class="container" id="gameContainer" style="display:none">
-
   <aside class="sidebar">
     <h2>♟ Joc de șah</h2>
-
     <h3>Alege culoarea</h3>
     <button id="whiteBtn" onclick="chooseColor('w')">♔ Joacă cu albele</button>
     <button id="blackBtn" onclick="chooseColor('b')">♚ Joacă cu negrele</button>
@@ -400,21 +102,16 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     <h3>Partidă</h3>
     <button class="full" onclick="newGame()">↻ Partidă nouă</button>
     <button class="full" onclick="clearArrows()">Șterge săgețile</button>
-
-    <p class="small-note full">
-      Săgeți: ține apăsat click dreapta și trage între două pătrate.
-    </p>
+    <p class="small-note full">Săgeți: ține apăsat click dreapta și trage între două pătrate.</p>
   </aside>
 
   <main class="game">
     <h1>♟ ȘAH</h1>
     <div id="status">Rândul albului</div>
-
     <div class="board-wrap" id="boardWrap">
       <div class="board" id="board"></div>
       <div class="coord-files" id="coordFiles" aria-hidden="true"></div>
       <div class="coord-ranks" id="coordRanks" aria-hidden="true"></div>
-
       <svg class="arrow-layer" id="arrowLayer" viewBox="0 0 8 8" preserveAspectRatio="none">
         <defs>
           <marker id="arrowHead" markerWidth=".6" markerHeight=".6" refX=".45" refY=".3" orient="auto">
@@ -437,10 +134,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     </div>
 
     <button style="width:100%;margin-top:7px" onclick="goToLatest()">Ultima poziție</button>
-
-    <p id="historyInfo" class="small-note">
-      Selectează o mutare pentru a vedea poziția de atunci.
-    </p>
+    <p id="historyInfo" class="small-note">Selectează o mutare pentru a vedea poziția de atunci.</p>
 
     <div id="finalAnalysisBox" style="display:none;margin-top:12px">
       <button id="analyzeGameBtn" style="width:100%;background:#81b64c;color:#17200e;font-weight:bold" onclick="analyzeFinalGame()">📊 Analizează partida</button>
@@ -449,17 +143,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
     <div class="chat">
       <h2>💬 Chat Gemini</h2>
-
       <div id="chatMessages" class="chat-messages">
         <p class="message"><strong>Gemini:</strong> Salut! Întreabă-mă despre poziție sau despre o mutare din istoric.</p>
       </div>
-
       <textarea id="chatInput" placeholder="De ce a făcut AI-ul această mutare?"></textarea>
       <button id="sendChat" onclick="sendChat()">Trimite întrebarea</button>
-
-      <p class="small-note">
-        Gemini explică partida. Motorul propriu calculează mutările la nivelurile Mediu și Greu.
-      </p>
+      <p class="small-note">Gemini explică partida. Motorul propriu calculează mutările la nivelurile Mediu și Greu.</p>
     </div>
   </aside>
 </div>
@@ -473,74 +162,289 @@ const historyEl = document.getElementById("history");
 const historyInfo = document.getElementById("historyInfo");
 const arrowGroup = document.getElementById("arrowGroup");
 
-let playerColor = "w";
-let aiColor = "b";
-let difficulty = 2;
+let playerColor="w";
+let aiColor="b";
+let difficulty=2;
+let selected=null;
+let legalMoves=[];
+let aiThinking=false;
+let gameId=0;
+let viewPly=0;
+let arrows=[];
+let arrowStart=null;
+let selectedLanguage="Romanian";
+let analysisRequested=false;
 
-let selected = null;
-let legalMoves = [];
-let aiThinking = false;
-let gameId = 0;
-let viewPly = 0;
-let arrows = [];
-let arrowStart = null;
-
-let selectedLanguage = "Romanian";
-let analysisRequested = false;
+// =====================================
+// LIMBI
+// =====================================
 
 const LANGUAGES = [
-  ["Afrikaans","Afrikaans"],["Albanian","Shqip"],["Amharic","አማርኛ"],["Arabic","العربية"],
-  ["Armenian","Հայերեն"],["Azerbaijani","Azərbaycan"],["Basque","Euskara"],["Belarusian","Беларуская"],
-  ["Bengali","বাংলা"],["Bosnian","Bosanski"],["Bulgarian","Български"],["Burmese","မြန်မာ"],
-  ["Catalan","Català"],["Chinese (Simplified)","简体中文"],["Chinese (Traditional)","繁體中文"],
-  ["Croatian","Hrvatski"],["Czech","Čeština"],["Danish","Dansk"],["Dutch","Nederlands"],
-  ["English","English"],["Estonian","Eesti"],["Filipino","Filipino"],["Finnish","Suomi"],
-  ["French","Français"],["Galician","Galego"],["Georgian","ქართული"],["German","Deutsch"],
-  ["Greek","Ελληνικά"],["Gujarati","ગુજરાતી"],["Haitian Creole","Kreyòl ayisyen"],["Hausa","Hausa"],
-  ["Hebrew","עברית"],["Hindi","हिन्दी"],["Hungarian","Magyar"],["Icelandic","Íslenska"],
-  ["Igbo","Igbo"],["Indonesian","Bahasa Indonesia"],["Irish","Gaeilge"],["Italian","Italiano"],
-  ["Japanese","日本語"],["Javanese","Basa Jawa"],["Kannada","ಕನ್ನಡ"],["Kazakh","Қазақша"],
-  ["Khmer","ខ្មែរ"],["Korean","한국어"],["Kurdish","Kurdî"],["Kyrgyz","Кыргызча"],
-  ["Lao","ລາວ"],["Latvian","Latviešu"],["Lithuanian","Lietuvių"],["Macedonian","Македонски"],
-  ["Malagasy","Malagasy"],["Malay","Bahasa Melayu"],["Malayalam","മലയാളം"],["Maltese","Malti"],
-  ["Maori","Māori"],["Marathi","मराठी"],["Mongolian","Монгол"],["Nepali","नेपाली"],
-  ["Norwegian","Norsk"],["Odia","ଓଡ଼ିଆ"],["Pashto","پښتو"],["Persian","فارسی"],
-  ["Polish","Polski"],["Portuguese","Português"],["Punjabi","ਪੰਜਾਬੀ"],["Romanian","Română"],
-  ["Russian","Русский"],["Serbian","Српски"],["Sinhala","සිංහල"],["Slovak","Slovenčina"],
-  ["Slovenian","Slovenščina"],["Somali","Soomaali"],["Spanish","Español"],["Sundanese","Basa Sunda"],
-  ["Swahili","Kiswahili"],["Swedish","Svenska"],["Tamil","தமிழ்"],["Telugu","తెలుగు"],
-  ["Thai","ไทย"],["Turkish","Türkçe"],["Ukrainian","Українська"],["Urdu","اردو"],
-  ["Uzbek","Oʻzbekcha"],["Vietnamese","Tiếng Việt"],["Welsh","Cymraeg"],["Yoruba","Yorùbá"],
-  ["Zulu","isiZulu"],["Luxembourgish","Lëtzebuergesch"],["Serbo-Croatian","Srpskohrvatski"],
-  ["Scottish Gaelic","Gàidhlig"],["Sindhi","سنڌي"],["Tajik","Тоҷикӣ"],["Turkmen","Türkmençe"],
-  ["Uyghur","ئۇيغۇرچە"],["Xhosa","isiXhosa"],["Yiddish","ייִדיש"],["Chichewa","Chichewa"],
-  ["Corsican","Corsu"],["Esperanto","Esperanto"],["Frisian","Frysk"],["Quechua","Runasimi"]
+["Afrikaans","Afrikaans"],["Albanian","Shqip"],["Amharic","አማርኛ"],["Arabic","العربية"],
+["Armenian","Հայերեն"],["Azerbaijani","Azərbaycan"],["Basque","Euskara"],["Belarusian","Беларуская"],
+["Bengali","বাংলা"],["Bosnian","Bosanski"],["Bulgarian","Български"],["Burmese","မြန်မာ"],
+["Catalan","Català"],["Chinese (Simplified)","简体中文"],["Chinese (Traditional)","繁體中文"],
+["Croatian","Hrvatski"],["Czech","Čeština"],["Danish","Dansk"],["Dutch","Nederlands"],
+["English","English"],["Estonian","Eesti"],["Filipino","Filipino"],["Finnish","Suomi"],
+["French","Français"],["Galician","Galego"],["Georgian","ქართული"],["German","Deutsch"],
+["Greek","Ελληνικά"],["Gujarati","ગુજરાતી"],["Haitian Creole","Kreyòl ayisyen"],["Hausa","Hausa"],
+["Hebrew","עברית"],["Hindi","हिन्दी"],["Hungarian","Magyar"],["Icelandic","Íslenska"],
+["Igbo","Igbo"],["Indonesian","Bahasa Indonesia"],["Irish","Gaeilge"],["Italian","Italiano"],
+["Japanese","日本語"],["Javanese","Basa Jawa"],["Kannada","ಕನ್ನಡ"],["Kazakh","Қазақша"],
+["Khmer","ខ្មែរ"],["Korean","한국어"],["Kurdish","Kurdî"],["Kyrgyz","Кыргызча"],
+["Lao","ລາວ"],["Latvian","Latviešu"],["Lithuanian","Lietuvių"],["Macedonian","Македонски"],
+["Malagasy","Malagasy"],["Malay","Bahasa Melayu"],["Malayalam","മലയാളം"],["Maltese","Malti"],
+["Maori","Māori"],["Marathi","मराठी"],["Mongolian","Монгол"],["Nepali","नेपाली"],
+["Norwegian","Norsk"],["Odia","ଓଡ଼ିଆ"],["Pashto","پښتو"],["Persian","فارسی"],
+["Polish","Polski"],["Portuguese","Português"],["Punjabi","ਪੰਜਾਬੀ"],["Romanian","Română"],
+["Russian","Русский"],["Serbian","Српски"],["Sinhala","සිංහල"],["Slovak","Slovenčina"],
+["Slovenian","Slovenščina"],["Somali","Soomaali"],["Spanish","Español"],["Sundanese","Basa Sunda"],
+["Swahili","Kiswahili"],["Swedish","Svenska"],["Tamil","தமிழ்"],["Telugu","తెలుగు"],
+["Thai","ไทย"],["Turkish","Türkçe"],["Ukrainian","Українська"],["Urdu","اردو"],
+["Uzbek","Oʻzbekcha"],["Vietnamese","Tiếng Việt"],["Welsh","Cymraeg"],["Yoruba","Yorùbá"],
+["Zulu","isiZulu"],["Luxembourgish","Lëtzebuergesch"],["Serbo-Croatian","Srpskohrvatski"],
+["Scottish Gaelic","Gàidhlig"],["Sindhi","سنڌي"],["Tajik","Тоҷикӣ"],["Turkmen","Türkmençe"],
+["Uyghur","ئۇيغۇرچە"],["Xhosa","isiXhosa"],["Yiddish","ייִדיש"],["Chichewa","Chichewa"],
+["Corsican","Corsu"],["Esperanto","Esperanto"],["Frisian","Frysk"],["Quechua","Runasimi"]
 ];
 
-// =====================================
-// LIMBA
-// =====================================
+function initLanguageSelector(){
+  const select=document.getElementById("languageSelect");
 
-function initLanguageSelector() {
-  const select = document.getElementById("languageSelect");
-
-  LANGUAGES.forEach(([english, native]) => {
-    const option = document.createElement("option");
-    option.value = english;
-    option.textContent = native + " — " + english;
-
-    if (english === "Romanian") option.selected = true;
-
+  LANGUAGES.forEach(([english,native])=>{
+    const option=document.createElement("option");
+    option.value=english;
+    option.textContent=native+" — "+english;
+    if(english==="Romanian") option.selected=true;
     select.appendChild(option);
   });
 }
 
-function startGame() {
-  selectedLanguage =
-    document.getElementById("languageSelect").value || "Romanian";
+// =====================================
+// TRADUCERE AUTOMATĂ A INTERFEȚEI
+// =====================================
 
-  document.getElementById("startScreen").style.display = "none";
-  document.getElementById("gameContainer").style.display = "";
+const originalText=new WeakMap();
+const translatedText=new WeakMap();
+const pendingText=new Map();
+const originalAttributes=new WeakMap();
+const translatedAttributes=new WeakMap();
+let translationTimer=null;
+let translating=false;
+
+function shouldSkipTextNode(node){
+  const parent=node.parentElement;
+  if(!parent) return true;
+
+  if(parent.closest(
+    "script,style,svg,.board,.coord-files,.coord-ranks,"+
+    "#history,#chatMessages,#finalAnalysis,#languageSelect"
+  )) return true;
+
+  return !node.textContent.trim();
+}
+
+function queueTextNode(node){
+  if(shouldSkipTextNode(node)) return;
+
+  const current=node.textContent;
+  const lastTranslated=translatedText.get(node);
+
+  if(lastTranslated===current) return;
+
+  let original=originalText.get(node);
+
+  if(original===undefined || current!==lastTranslated){
+    original=current;
+    originalText.set(node,original);
+  }
+
+  if(!original.trim()) return;
+  pendingText.set(node,original);
+  scheduleTranslation();
+}
+
+function queueAttribute(element,attribute){
+  if(element.closest("#languageSelect")) return;
+
+  const current=element.getAttribute(attribute);
+  if(!current || !current.trim()) return;
+
+  let values=originalAttributes.get(element);
+  if(!values){
+    values={};
+    originalAttributes.set(element,values);
+  }
+
+  const translatedValues=translatedAttributes.get(element)||{};
+  if(translatedValues[attribute]===current) return;
+
+  if(values[attribute]===undefined || current!==translatedValues[attribute]){
+    values[attribute]=current;
+  }
+
+  pendingText.set(
+    {element,attribute},
+    values[attribute]
+  );
+
+  scheduleTranslation();
+}
+
+function scanForTranslation(root=document){
+  const walker=document.createTreeWalker(
+    root,
+    NodeFilter.SHOW_TEXT
+  );
+
+  let node;
+  while(node=walker.nextNode()){
+    queueTextNode(node);
+  }
+
+  const elements=[];
+  if(root.nodeType===1) elements.push(root);
+  if(root.querySelectorAll){
+    elements.push(...root.querySelectorAll("[placeholder],[title]"));
+  }
+
+  elements.forEach(element=>{
+    if(element.hasAttribute("placeholder")) queueAttribute(element,"placeholder");
+    if(element.hasAttribute("title")) queueAttribute(element,"title");
+  });
+}
+
+function scheduleTranslation(){
+  if(translationTimer) clearTimeout(translationTimer);
+  translationTimer=setTimeout(translatePending,250);
+}
+
+async function translatePending(){
+  if(translating || !pendingText.size) return;
+
+  translating=true;
+  translationTimer=null;
+
+  const entries=Array.from(pendingText.entries()).slice(0,100);
+  entries.forEach(([key])=>pendingText.delete(key));
+
+  const texts=entries.map(([,value])=>value);
+
+  try{
+    const response=await fetch("/api/translate",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        language:selectedLanguage,
+        texts
+      })
+    });
+
+    const data=await readApiResponse(response);
+
+    if(!Array.isArray(data.translations)){
+      throw new Error("Răspuns de traducere invalid.");
+    }
+
+    entries.forEach(([target,original],index)=>{
+      const translated=String(data.translations[index]??original);
+
+      if(target instanceof Node){
+        if(target.textContent===original){
+          target.textContent=translated;
+          translatedText.set(target,translated);
+        }
+      }else{
+        const {element,attribute}=target;
+
+        if(element.getAttribute(attribute)===original){
+          element.setAttribute(attribute,translated);
+
+          let values=translatedAttributes.get(element);
+          if(!values){
+            values={};
+            translatedAttributes.set(element,values);
+          }
+
+          values[attribute]=translated;
+        }
+      }
+    });
+  }catch(error){
+    console.error("Eroare traducere interfață:",error);
+  }finally{
+    translating=false;
+    if(pendingText.size) scheduleTranslation();
+  }
+}
+
+const translationObserver=new MutationObserver(records=>{
+  records.forEach(record=>{
+    if(record.type==="characterData"){
+      queueTextNode(record.target);
+    }
+
+    if(record.type==="childList"){
+      record.addedNodes.forEach(node=>{
+        if(node.nodeType===1 || node.nodeType===3){
+          scanForTranslation(node);
+        }
+      });
+    }
+
+    if(record.type==="attributes"){
+      queueAttribute(record.target,record.attributeName);
+    }
+  });
+});
+
+function setInterfaceLanguage(language){
+  selectedLanguage=language||"Romanian";
+
+  pendingText.clear();
+
+  // Revenim la textele originale înainte de o nouă traducere.
+  const walker=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);
+  let node;
+
+  while(node=walker.nextNode()){
+    const original=originalText.get(node);
+    if(original!==undefined && translatedText.get(node)===node.textContent){
+      node.textContent=original;
+      translatedText.delete(node);
+    }
+  }
+
+  document.querySelectorAll("[placeholder],[title]").forEach(element=>{
+    const values=originalAttributes.get(element);
+    if(!values) return;
+
+    Object.keys(values).forEach(attribute=>{
+      const translatedValues=translatedAttributes.get(element)||{};
+      if(element.getAttribute(attribute)===translatedValues[attribute]){
+        element.setAttribute(attribute,values[attribute]);
+      }
+    });
+  });
+
+  scanForTranslation(document);
+}
+
+document.getElementById("languageSelect").addEventListener("change",event=>{
+  setInterfaceLanguage(event.target.value);
+});
+
+// =====================================
+// PORNIRE JOC
+// =====================================
+
+function startGame(){
+  setInterfaceLanguage(
+    document.getElementById("languageSelect").value||"Romanian"
+  );
+
+  document.getElementById("startScreen").style.display="none";
+  document.getElementById("gameContainer").style.display="";
 
   newGame();
 }
@@ -549,21 +453,18 @@ function startGame() {
 // CERERI API
 // =====================================
 
-async function readApiResponse(response) {
-  const text = await response.text();
-
+async function readApiResponse(response){
+  const text=await response.text();
   let data;
 
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    throw new Error(
-      "Serverul a trimis un răspuns invalid. Verifică server.js și jurnalul serverului."
-    );
+  try{
+    data=text?JSON.parse(text):{};
+  }catch{
+    throw new Error("Serverul a trimis un răspuns invalid. Verifică jurnalul serverului.");
   }
 
-  if (!response.ok) {
-    throw new Error(data.error || "A apărut o eroare pe server.");
+  if(!response.ok){
+    throw new Error(data.error||"A apărut o eroare pe server.");
   }
 
   return data;
@@ -573,17 +474,15 @@ async function readApiResponse(response) {
 // PIESE
 // =====================================
 
-function makePiece(piece) {
-  const image = document.createElement("img");
+function makePiece(piece){
+  const image=document.createElement("img");
 
-  image.className = "piece";
-  image.src =
-    "https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/" +
-    piece.color + piece.type.toUpperCase() + ".svg";
+  image.className="piece";
+  image.src="https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/"+
+    piece.color+piece.type.toUpperCase()+".svg";
 
-  image.draggable = false;
-  image.alt = piece.color === "w" ? "Piesă albă" : "Piesă neagră";
-
+  image.draggable=false;
+  image.alt=piece.color==="w"?"Piesă albă":"Piesă neagră";
   return image;
 }
 
@@ -591,105 +490,85 @@ function makePiece(piece) {
 // ISTORIC
 // =====================================
 
-function getHistory() {
-  return game.history();
-}
+function getHistory(){return game.history()}
 
-function getDisplayGame() {
-  const moves = getHistory();
-  const temp = new Chess();
+function getDisplayGame(){
+  const moves=getHistory();
+  const temp=new Chess();
 
-  for (let i = 0; i < viewPly && i < moves.length; i++) {
-    temp.move(moves[i]);
-  }
-
+  for(let i=0;i<viewPly&&i<moves.length;i++) temp.move(moves[i]);
   return temp;
 }
 
-function goToPly(ply) {
-  const total = game.history().length;
-
-  viewPly = Math.max(0, Math.min(total, ply));
-  selected = null;
-  legalMoves = [];
-
+function goToPly(ply){
+  const total=game.history().length;
+  viewPly=Math.max(0,Math.min(total,ply));
+  selected=null;
+  legalMoves=[];
   render();
 }
 
-function goToLatest() {
-  goToPly(game.history().length);
-}
+function goToLatest(){goToPly(game.history().length)}
+function previousMove(){goToPly(viewPly-1)}
+function nextMove(){goToPly(viewPly+1)}
 
-function previousMove() {
-  goToPly(viewPly - 1);
-}
+function renderHistory(){
+  historyEl.innerHTML="";
+  const moves=getHistory();
 
-function nextMove() {
-  goToPly(viewPly + 1);
-}
-
-function renderHistory() {
-  historyEl.innerHTML = "";
-
-  const moves = getHistory();
-
-  if (!moves.length) {
-    historyEl.textContent = "Nu există mutări încă.";
-    historyInfo.textContent = "Partida nu a început.";
+  if(!moves.length){
+    historyEl.textContent="Nu există mutări încă.";
+    historyInfo.textContent="Partida nu a început.";
     return;
   }
 
-  for (let i = 0; i < moves.length; i += 2) {
-    const moveNumber = Math.floor(i / 2) + 1;
+  for(let i=0;i<moves.length;i+=2){
+    const moveNumber=Math.floor(i/2)+1;
 
-    const white = document.createElement("button");
-    white.textContent = moveNumber + ". " + moves[i];
-    white.classList.toggle("current", viewPly === i + 1);
-    white.onclick = () => goToPly(i + 1);
+    const white=document.createElement("button");
+    white.textContent=moveNumber+". "+moves[i];
+    white.classList.toggle("current",viewPly===i+1);
+    white.onclick=()=>goToPly(i+1);
     historyEl.appendChild(white);
 
-    if (moves[i + 1]) {
-      const black = document.createElement("button");
-      black.textContent = moves[i + 1];
-      black.classList.toggle("current", viewPly === i + 2);
-      black.onclick = () => goToPly(i + 2);
+    if(moves[i+1]){
+      const black=document.createElement("button");
+      black.textContent=moves[i+1];
+      black.classList.toggle("current",viewPly===i+2);
+      black.onclick=()=>goToPly(i+2);
       historyEl.appendChild(black);
     }
   }
 
-  historyInfo.textContent =
-    viewPly === moves.length
-      ? "Afișezi poziția actuală."
-      : "Afișezi poziția după " + viewPly + " mutări.";
+  historyInfo.textContent=viewPly===moves.length
+    ?"Afișezi poziția actuală."
+    :"Afișezi poziția după "+viewPly+" mutări.";
 }
 
 // =====================================
 // COORDONATE
 // =====================================
 
-function renderCoordinates() {
-  const files = "abcdefgh";
-  const fileOrder =
-    playerColor === "w" ? files : [...files].reverse().join("");
+function renderCoordinates(){
+  const files="abcdefgh";
+  const fileOrder=playerColor==="w"?files:[...files].reverse().join("");
+  const rankOrder=playerColor==="w"?"87654321":"12345678";
 
-  const rankOrder =
-    playerColor === "w" ? "87654321" : "12345678";
+  const fileBox=document.getElementById("coordFiles");
+  const rankBox=document.getElementById("coordRanks");
 
-  const fileBox = document.getElementById("coordFiles");
-  const rankBox = document.getElementById("coordRanks");
+  fileBox.innerHTML="";
+  rankBox.innerHTML="";
 
-  fileBox.innerHTML = "";
-  rankBox.innerHTML = "";
-
-  for (const letter of fileOrder) {
-    const label = document.createElement("span");
-    label.textContent = letter;
+  for(const letter of fileOrder){
+    const label=document.createElement("span");
+    label.textContent=letter;
     fileBox.appendChild(label);
   }
 
-  for (const number of rankOrder) {
-    const label = document.createElement("span");
-    label.textContent = number;
+  for(const number of rankOrder){
+    const label=document.createElement("span");
+    label.textContent=number;
     rankBox.appendChild(label);
   }
 }
@@ -698,63 +577,51 @@ function renderCoordinates() {
 // TABLĂ
 // =====================================
 
-function render() {
-  const shownGame = getDisplayGame();
+function render(){
+  const shownGame=getDisplayGame();
 
-  board.innerHTML = "";
+  board.innerHTML="";
   renderCoordinates();
 
-  const files = "abcdefgh";
-  const shownHistory = game.history({ verbose: true });
-  const shownLast = viewPly > 0 ? shownHistory[viewPly - 1] : null;
+  const files="abcdefgh";
+  const shownHistory=game.history({verbose:true});
+  const shownLast=viewPly>0?shownHistory[viewPly-1]:null;
 
-  for (let row = 0; row < 8; row++) {
-    for (let col = 0; col < 8; col++) {
-      let rank;
-      let file;
+  for(let row=0;row<8;row++){
+    for(let col=0;col<8;col++){
+      let rank,file;
 
-      if (playerColor === "w") {
-        rank = 8 - row;
-        file = col;
-      } else {
-        rank = row + 1;
-        file = 7 - col;
+      if(playerColor==="w"){
+        rank=8-row;
+        file=col;
+      }else{
+        rank=row+1;
+        file=7-col;
       }
 
-      const name = files[file] + rank;
-      const piece = shownGame.get(name);
+      const name=files[file]+rank;
+      const piece=shownGame.get(name);
+      const square=document.createElement("div");
 
-      const square = document.createElement("div");
+      square.className="square "+((rank+file)%2===0?"dark":"light");
+      square.dataset.square=name;
 
-      square.className =
-        "square " + ((rank + file) % 2 === 0 ? "dark" : "light");
-
-      square.dataset.square = name;
-
-      if (viewPly === game.history().length && selected === name) {
+      if(viewPly===game.history().length&&selected===name){
         square.classList.add("selected");
       }
 
-      if (
-        shownLast &&
-        (shownLast.from === name || shownLast.to === name)
-      ) {
+      if(shownLast&&(shownLast.from===name||shownLast.to===name)){
         square.classList.add("last");
       }
 
-      if (viewPly === game.history().length) {
-        const possible = legalMoves.find(m => m.to === name);
-
-        if (possible) {
-          square.classList.add(piece ? "capture" : "move");
-        }
+      if(viewPly===game.history().length){
+        const possible=legalMoves.find(m=>m.to===name);
+        if(possible) square.classList.add(piece?"capture":"move");
       }
 
-      if (piece) square.appendChild(makePiece(piece));
-
-      square.addEventListener("click", () => clickSquare(name));
-      square.addEventListener("pointerdown", startArrow);
-
+      if(piece) square.appendChild(makePiece(piece));
+      square.addEventListener("click",()=>clickSquare(name));
+      square.addEventListener("pointerdown",startArrow);
       board.appendChild(square);
     }
   }
@@ -768,82 +635,62 @@ function render() {
 // SĂGEȚI
 // =====================================
 
-function squareCoordinates(square) {
-  const file = square.charCodeAt(0) - 97;
-  const rank = Number(square[1]);
+function squareCoordinates(square){
+  const file=square.charCodeAt(0)-97;
+  const rank=Number(square[1]);
 
-  if (playerColor === "w") {
-    return { x: file + 0.5, y: 8 - rank + 0.5 };
-  }
-
-  return { x: 7 - file + 0.5, y: rank - 1 + 0.5 };
+  if(playerColor==="w") return {x:file+.5,y:8-rank+.5};
+  return {x:7-file+.5,y:rank-1+.5};
 }
 
-function renderArrows() {
-  arrowGroup.innerHTML = "";
+function renderArrows(){
+  arrowGroup.innerHTML="";
 
-  for (const arrow of arrows) {
-    const a = squareCoordinates(arrow.from);
-    const b = squareCoordinates(arrow.to);
+  for(const arrow of arrows){
+    const a=squareCoordinates(arrow.from);
+    const b=squareCoordinates(arrow.to);
 
-    const line = document.createElementNS(
-      "http://www.w3.org/2000/svg",
-      "line"
-    );
-
-    line.setAttribute("x1", a.x);
-    line.setAttribute("y1", a.y);
-    line.setAttribute("x2", b.x);
-    line.setAttribute("y2", b.y);
-    line.setAttribute("class", "arrow-line");
-
+    const line=document.createElementNS("http://www.w3.org/2000/svg","line");
+    line.setAttribute("x1",a.x);
+    line.setAttribute("y1",a.y);
+    line.setAttribute("x2",b.x);
+    line.setAttribute("y2",b.y);
+    line.setAttribute("class","arrow-line");
     arrowGroup.appendChild(line);
   }
 }
 
-function startArrow(event) {
-  if (event.button !== 2) return;
-
+function startArrow(event){
+  if(event.button!==2) return;
   event.preventDefault();
-  arrowStart = event.currentTarget.dataset.square;
+  arrowStart=event.currentTarget.dataset.square;
 }
 
-document.addEventListener("pointerup", event => {
-  if (!arrowStart) return;
+document.addEventListener("pointerup",event=>{
+  if(!arrowStart) return;
 
-  const target = document.elementFromPoint(
-    event.clientX,
-    event.clientY
-  );
+  const target=document.elementFromPoint(event.clientX,event.clientY);
+  const squareEl=target&&target.closest(".square");
+  const end=squareEl&&squareEl.dataset.square;
 
-  const squareEl = target && target.closest(".square");
-  const end = squareEl && squareEl.dataset.square;
+  if(end&&end!==arrowStart){
+    const existing=arrows.findIndex(a=>a.from===arrowStart&&a.to===end);
 
-  if (end && end !== arrowStart) {
-    const existing = arrows.findIndex(
-      a => a.from === arrowStart && a.to === end
-    );
-
-    if (existing >= 0) {
-      arrows.splice(existing, 1);
-    } else {
-      arrows.push({ from: arrowStart, to: end });
-    }
+    if(existing>=0) arrows.splice(existing,1);
+    else arrows.push({from:arrowStart,to:end});
 
     renderArrows();
   }
 
-  arrowStart = null;
+  arrowStart=null;
 });
 
-document.addEventListener("contextmenu", event => {
-  if (event.target.closest(".board-wrap")) {
-    event.preventDefault();
-  }
+document.addEventListener("contextmenu",event=>{
+  if(event.target.closest(".board-wrap")) event.preventDefault();
 });
 
-function clearArrows() {
-  arrows = [];
+function clearArrows(){
+  arrows=[];
   renderArrows();
 }
 
@@ -851,80 +698,60 @@ function clearArrows() {
 // CULOARE ȘI DIFICULTATE
 // =====================================
 
-function chooseColor(color) {
-  playerColor = color;
-  aiColor = color === "w" ? "b" : "w";
+function chooseColor(color){
+  playerColor=color;
+  aiColor=color==="w"?"b":"w";
 
-  document.getElementById("whiteBtn")
-    .classList.toggle("active", color === "w");
+  document.getElementById("whiteBtn").classList.toggle("active",color==="w");
+  document.getElementById("blackBtn").classList.toggle("active",color==="b");
 
-  document.getElementById("blackBtn")
-    .classList.toggle("active", color === "b");
-
-  document.getElementById("playerInfo").textContent =
-    color === "w" ? "Tu joci cu albele" : "Tu joci cu negrele";
+  document.getElementById("playerInfo").textContent=
+    color==="w"?"Tu joci cu albele":"Tu joci cu negrele";
 
   newGame();
 }
 
-function setDifficulty(level) {
-  difficulty = level;
-
-  document.getElementById("easyBtn")
-    .classList.toggle("active", level === 1);
-
-  document.getElementById("mediumBtn")
-    .classList.toggle("active", level === 2);
-
-  document.getElementById("hardBtn")
-    .classList.toggle("active", level === 3);
+function setDifficulty(level){
+  difficulty=level;
+  document.getElementById("easyBtn").classList.toggle("active",level===1);
+  document.getElementById("mediumBtn").classList.toggle("active",level===2);
+  document.getElementById("hardBtn").classList.toggle("active",level===3);
 }
 
 // =====================================
 // MUTAREA JUCĂTORULUI
 // =====================================
 
-function clickSquare(square) {
-  if (viewPly !== game.history().length) return;
-  if (game.game_over() || aiThinking || game.turn() !== playerColor) return;
+function clickSquare(square){
+  if(viewPly!==game.history().length) return;
+  if(game.game_over()||aiThinking||game.turn()!==playerColor) return;
 
-  const piece = game.get(square);
+  const piece=game.get(square);
 
-  if (selected) {
-    const move = legalMoves.find(m => m.to === square);
+  if(selected){
+    const move=legalMoves.find(m=>m.to===square);
 
-    if (move) {
-      const result = game.move({
-        from: selected,
-        to: square,
-        promotion: "q"
-      });
+    if(move){
+      const result=game.move({from:selected,to:square,promotion:"q"});
 
-      if (result) {
-        selected = null;
-        legalMoves = [];
-        viewPly = game.history().length;
-
+      if(result){
+        selected=null;
+        legalMoves=[];
+        viewPly=game.history().length;
         render();
 
-        if (!game.game_over()) {
-          aiMove();
-        }
-
+        if(!game.game_over()) aiMove();
         return;
       }
     }
   }
 
-  if (piece && piece.color === playerColor) {
-    selected = square;
-    legalMoves = game.moves({
-      square,
-      verbose: true
-    });
-  } else {
-    selected = null;
-    legalMoves = [];
+  if(piece&&piece.color===playerColor){
+    selected=square;
+    legalMoves=game.moves({square,verbose:true});
+  }else{
+    selected=null;
+    legalMoves=[];
   }
 
   render();
@@ -934,77 +761,71 @@ function clickSquare(square) {
 // MUTAREA AI
 // =====================================
 
-async function aiMove() {
-  if (game.game_over() || game.turn() !== aiColor || aiThinking) {
-    return;
-  }
+async function aiMove(){
+  if(game.game_over()||game.turn()!==aiColor||aiThinking) return;
 
-  aiThinking = true;
-  selected = null;
-  legalMoves = [];
+  aiThinking=true;
+  selected=null;
+  legalMoves=[];
 
-  statusEl.textContent = "🤖 AI-ul gândește...";
+  statusEl.textContent="🤖 AI-ul gândește...";
   render();
 
-  const currentGame = gameId;
+  const currentGame=gameId;
 
-  try {
+  try{
     let move;
 
-    if (difficulty === 1) {
-      const moves = game.moves({ verbose: true });
-
-      move = moves[Math.floor(Math.random() * moves.length)];
-    } else {
-      const response = await fetch("/api/move", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fen: game.fen(),
-          difficulty: difficulty === 2 ? "medium" : "hard",
-          variants: difficulty === 2 ? 10 : 1000
+    if(difficulty===1){
+      const moves=game.moves({verbose:true});
+      move=moves[Math.floor(Math.random()*moves.length)];
+    }else{
+      const response=await fetch("/api/move",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+          fen:game.fen(),
+          difficulty:difficulty===2?"medium":"hard",
+          variants:difficulty===2?10:1000
         })
       });
 
-      const data = await readApiResponse(response);
-      const answer = data.move ?? data.bestmove ?? data.uci;
+      const data=await readApiResponse(response);
+      const answer=data.move??data.bestmove??data.uci;
 
-      if (typeof answer === "string" && answer.length >= 4) {
-        move = {
-          from: answer.slice(0, 2),
-          to: answer.slice(2, 4),
-          promotion: answer[4] || "q"
+      if(typeof answer==="string"&&answer.length>=4){
+        move={
+          from:answer.slice(0,2),
+          to:answer.slice(2,4),
+          promotion:answer[4]||"q"
         };
-      } else if (answer && typeof answer === "object") {
-        move = {
-          from: answer.from,
-          to: answer.to,
-          promotion: answer.promotion || "q"
+      }else if(answer&&typeof answer==="object"){
+        move={
+          from:answer.from,
+          to:answer.to,
+          promotion:answer.promotion||"q"
         };
-      } else {
+      }else{
         throw new Error("Motorul nu a returnat o mutare validă.");
       }
     }
 
-    if (currentGame !== gameId) return;
+    if(currentGame!==gameId) return;
 
-    const result = game.move({
-      from: move.from,
-      to: move.to,
-      promotion: move.promotion || "q"
+    const result=game.move({
+      from:move.from,
+      to:move.to,
+      promotion:move.promotion||"q"
     });
 
-    if (!result) {
-      throw new Error("Mutarea AI nu este legală.");
-    }
-
-    viewPly = game.history().length;
-  } catch (error) {
+    if(!result) throw new Error("Mutarea AI nu este legală.");
+    viewPly=game.history().length;
+  }catch(error){
     console.error(error);
-    statusEl.textContent = "Eroare AI: " + error.message;
-  } finally {
-    if (currentGame === gameId) {
-      aiThinking = false;
+    statusEl.textContent="Eroare AI: "+error.message;
+  }finally{
+    if(currentGame===gameId){
+      aiThinking=false;
       render();
     }
   }
@@ -1014,35 +835,28 @@ async function aiMove() {
 // STATUS
 // =====================================
 
-function updateStatus() {
-  if (viewPly !== game.history().length) {
-    statusEl.textContent = "Vizualizezi o poziție anterioară";
+function updateStatus(){
+  if(viewPly!==game.history().length){
+    statusEl.textContent="Vizualizezi o poziție anterioară";
     return;
   }
 
-  if (game.in_checkmate()) {
-    document.getElementById("finalAnalysisBox").style.display = "block";
-
-    statusEl.textContent =
-      game.turn() === playerColor
-        ? "ȘAH MAT! AI-ul a câștigat!"
-        : "ȘAH MAT! AI-ul a pierdut!";
-
-  } else if (game.in_draw()) {
-    document.getElementById("finalAnalysisBox").style.display = "block";
-    statusEl.textContent = "Remiză!";
-
-  } else if (aiThinking) {
-    document.getElementById("finalAnalysisBox").style.display = "none";
-    statusEl.textContent = "🤖 AI-ul gândește...";
-
-  } else {
-    document.getElementById("finalAnalysisBox").style.display = "none";
-
-    statusEl.textContent =
-      game.turn() === playerColor
-        ? "Rândul tău"
-        : "Rândul AI-ului" + (game.in_check() ? " — ȘAH!" : "");
+  if(game.in_checkmate()){
+    document.getElementById("finalAnalysisBox").style.display="block";
+    statusEl.textContent=game.turn()===playerColor
+      ?"ȘAH MAT! AI-ul a câștigat!"
+      :"ȘAH MAT! AI-ul a pierdut!";
+  }else if(game.in_draw()){
+    document.getElementById("finalAnalysisBox").style.display="block";
+    statusEl.textContent="Remiză!";
+  }else if(aiThinking){
+    document.getElementById("finalAnalysisBox").style.display="none";
+    statusEl.textContent="🤖 AI-ul gândește...";
+  }else{
+    document.getElementById("finalAnalysisBox").style.display="none";
+    statusEl.textContent=game.turn()===playerColor
+      ?"Rândul tău"
+      :"Rândul AI-ului"+(game.in_check()?" — ȘAH!":"");
   }
 }
 
@@ -1050,129 +864,112 @@ function updateStatus() {
 // CHAT GEMINI
 // =====================================
 
-function addChatMessage(who, text, isUser = false) {
-  const p = document.createElement("p");
-  p.className = "message" + (isUser ? " user" : "");
+function addChatMessage(who,text,isUser=false){
+  const p=document.createElement("p");
+  p.className="message"+(isUser?" user":"");
 
-  const strong = document.createElement("strong");
-  strong.textContent = who + ": ";
+  const strong=document.createElement("strong");
+  strong.textContent=who+": ";
 
   p.appendChild(strong);
   p.appendChild(document.createTextNode(text));
 
-  const messages = document.getElementById("chatMessages");
-
+  const messages=document.getElementById("chatMessages");
   messages.appendChild(p);
-  messages.scrollTop = messages.scrollHeight;
+  messages.scrollTop=messages.scrollHeight;
 }
 
-async function sendChat() {
-  const input = document.getElementById("chatInput");
-  const sendButton = document.getElementById("sendChat");
-  const question = input.value.trim();
+async function sendChat(){
+  const input=document.getElementById("chatInput");
+  const sendButton=document.getElementById("sendChat");
+  const question=input.value.trim();
 
-  if (!question) return;
+  if(!question) return;
 
-  input.value = "";
-  sendButton.disabled = true;
+  input.value="";
+  sendButton.disabled=true;
+  addChatMessage("Tu",question,true);
 
-  addChatMessage("Tu", question, true);
+  const shownGame=getDisplayGame();
+  const moves=game.history().slice(0,viewPly);
 
-  const shownGame = getDisplayGame();
-  const moves = game.history().slice(0, viewPly);
-
-  try {
-    const response = await fetch("/api/gemini", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fen: shownGame.fen(),
+  try{
+    const response=await fetch("/api/gemini",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        fen:shownGame.fen(),
         moves,
         question,
-        language: selectedLanguage
+        language:selectedLanguage
       })
     });
 
-    const data = await readApiResponse(response);
-
-    addChatMessage(
-      "Gemini",
-      data.answer || "Nu am primit un răspuns."
-    );
-  } catch (error) {
-    addChatMessage("Eroare", error.message);
-  } finally {
-    sendButton.disabled = false;
+    const data=await readApiResponse(response);
+    addChatMessage("Gemini",data.answer||"Nu am primit un răspuns.");
+  }catch(error){
+    addChatMessage("Eroare",error.message);
+  }finally{
+    sendButton.disabled=false;
   }
 }
 
-document.getElementById("chatInput").addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.shiftKey) {
+document.getElementById("chatInput").addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&!event.shiftKey){
     event.preventDefault();
     sendChat();
   }
 });
 
 // =====================================
-// AFIȘARE ANALIZĂ
+// ANALIZA PARTIDEI
 // =====================================
 
-function addAnalysisText(parent, text) {
-  const element = document.createElement("div");
-  element.className = "analysis-explanation";
-  element.textContent = text;
+function addAnalysisText(parent,text){
+  const element=document.createElement("div");
+  element.className="analysis-explanation";
+  element.textContent=text;
   parent.appendChild(element);
 }
 
-function gradeClass(classification) {
-  if (
-    classification === "Excelentă" ||
-    classification === "Bună"
-  ) {
-    return "good";
-  }
-
-  if (classification === "Inexactitate") {
-    return "warning";
-  }
-
+function gradeClass(classification){
+  if(classification==="Excelentă"||classification==="Bună") return "good";
+  if(classification==="Inexactitate") return "warning";
   return "bad";
 }
 
-function renderAnalysis(data) {
-  const output = document.getElementById("finalAnalysis");
-  output.innerHTML = "";
+function renderAnalysis(data){
+  const output=document.getElementById("finalAnalysis");
+  output.innerHTML="";
 
-  const summary = data.summary || {};
-  const moves = Array.isArray(data.moveAnalysis)
-    ? data.moveAnalysis
-    : [];
+  const summary=data.summary||{};
+  const moves=Array.isArray(data.moveAnalysis)?data.moveAnalysis:[];
 
-  const heading = document.createElement("h3");
-  heading.textContent = "Rezumatul partidei";
+  const heading=document.createElement("h3");
+  heading.textContent="Rezumatul partidei";
   output.appendChild(heading);
 
-  const stats = document.createElement("div");
-  stats.className = "analysis-summary";
+  const stats=document.createElement("div");
+  stats.className="analysis-summary";
 
-  const statItems = [
-    ["Mutări analizate", summary.total ?? moves.length],
-    ["Excelente", summary.excellent ?? 0],
-    ["Bune", summary.good ?? 0],
-    ["Inexactități", summary.inaccuracies ?? 0],
-    ["Greșeli", summary.mistakes ?? 0],
-    ["Greșeli grave", summary.blunders ?? 0]
+  const statItems=[
+    ["Mutări analizate",summary.total??moves.length],
+    ["Excelente",summary.excellent??0],
+    ["Bune",summary.good??0],
+    ["Inexactități",summary.inaccuracies??0],
+    ["Greșeli",summary.mistakes??0],
+    ["Greșeli grave",summary.blunders??0]
   ];
 
-  statItems.forEach(([label, value]) => {
-    const item = document.createElement("div");
-    item.className = "analysis-stat";
+  statItems.forEach(([label,value])=>{
+    const item=document.createElement("div");
+    item.className="analysis-stat";
 
-    const strong = document.createElement("strong");
-    strong.textContent = value;
+    const strong=document.createElement("strong");
+    strong.textContent=value;
 
-    const span = document.createElement("span");
-    span.textContent = label;
+    const span=document.createElement("span");
+    span.textContent=label;
 
     item.appendChild(strong);
     item.appendChild(span);
@@ -1181,52 +978,51 @@ function renderAnalysis(data) {
 
   output.appendChild(stats);
 
-  const tableHeading = document.createElement("h3");
-  tableHeading.textContent = "Analiza fiecărei mutări";
+  const tableHeading=document.createElement("h3");
+  tableHeading.textContent="Analiza fiecărei mutări";
   output.appendChild(tableHeading);
 
-  const wrapper = document.createElement("div");
-  wrapper.className = "analysis-table-wrap";
+  const wrapper=document.createElement("div");
+  wrapper.className="analysis-table-wrap";
 
-  const table = document.createElement("table");
-  table.className = "analysis-table";
+  const table=document.createElement("table");
+  table.className="analysis-table";
 
-  const thead = document.createElement("thead");
-  const headerRow = document.createElement("tr");
+  const thead=document.createElement("thead");
+  const headerRow=document.createElement("tr");
 
-  ["Mutare", "Jucător", "Calificativ", "Recomandare", "Diferență"]
-    .forEach(label => {
-      const th = document.createElement("th");
-      th.textContent = label;
-      headerRow.appendChild(th);
-    });
+  ["Mutare","Jucător","Calificativ","Recomandare","Diferență"].forEach(label=>{
+    const th=document.createElement("th");
+    th.textContent=label;
+    headerRow.appendChild(th);
+  });
 
   thead.appendChild(headerRow);
   table.appendChild(thead);
 
-  const tbody = document.createElement("tbody");
+  const tbody=document.createElement("tbody");
 
-  moves.forEach(move => {
-    const row = document.createElement("tr");
+  moves.forEach(move=>{
+    const row=document.createElement("tr");
 
-    const values = [
-      move.number + (move.color === "Alb" ? "." : "...") + " " + move.played,
+    const values=[
+      move.number+(move.color==="Alb"?".":"...")+" "+move.played,
       move.color,
       move.classification,
-      move.bestMove || "—",
-      move.loss + " cp"
+      move.bestMove||"—",
+      move.loss+" cp"
     ];
 
-    values.forEach((value, index) => {
-      const td = document.createElement("td");
+    values.forEach((value,index)=>{
+      const td=document.createElement("td");
 
-      if (index === 2) {
-        const badge = document.createElement("span");
-        badge.className = "grade " + gradeClass(move.classification);
-        badge.textContent = value;
+      if(index===2){
+        const badge=document.createElement("span");
+        badge.className="grade "+gradeClass(move.classification);
+        badge.textContent=value;
         td.appendChild(badge);
-      } else {
-        td.textContent = value;
+      }else{
+        td.textContent=value;
       }
 
       row.appendChild(td);
@@ -1239,71 +1035,69 @@ function renderAnalysis(data) {
   wrapper.appendChild(table);
   output.appendChild(wrapper);
 
-  const explanationHeading = document.createElement("h3");
-  explanationHeading.textContent = "Explicația Gemini";
+  const explanationHeading=document.createElement("h3");
+  explanationHeading.textContent="Explicația Gemini";
   output.appendChild(explanationHeading);
 
-  if (data.explanation) {
-    addAnalysisText(output, data.explanation);
-  } else {
+  if(data.explanation){
+    addAnalysisText(output,data.explanation);
+  }else{
     addAnalysisText(
       output,
       "Gemini nu a generat o explicație. Datele tehnice ale motorului sunt afișate mai sus."
     );
   }
 
-  const note = document.createElement("p");
-  note.className = "small-note";
-  note.textContent =
-    "Evaluările sunt aproximative și provin din motorul propriu, nu din Stockfish.";
+  const note=document.createElement("p");
+  note.className="small-note";
+  note.textContent="Evaluările sunt aproximative și provin din motorul propriu, nu din Stockfish.";
   output.appendChild(note);
+
+  scanForTranslation(output);
 }
 
 // =====================================
 // ANALIZA FINALĂ
 // =====================================
 
-async function analyzeFinalGame() {
-  if (!game.game_over() || analysisRequested) return;
+async function analyzeFinalGame(){
+  if(!game.game_over()||analysisRequested) return;
 
-  const button = document.getElementById("analyzeGameBtn");
-  const output = document.getElementById("finalAnalysis");
+  const button=document.getElementById("analyzeGameBtn");
+  const output=document.getElementById("finalAnalysis");
 
-  analysisRequested = true;
-  button.disabled = true;
-  button.textContent = "Se analizează...";
+  analysisRequested=true;
+  button.disabled=true;
+  button.textContent="Se analizează...";
 
-  output.style.display = "block";
-  output.textContent = "Motorul analizează mutările. Te rog să aștepți...";
+  output.style.display="block";
+  output.textContent="Motorul analizează mutările. Te rog să aștepți...";
 
-  try {
-    const response = await fetch("/api/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        pgn: game.pgn(),
-        moves: game.history(),
-        result: game.in_checkmate()
-          ? (
-              game.turn() === "w"
-                ? "Negrul a câștigat prin șah mat"
-                : "Albul a câștigat prin șah mat"
-            )
-          : "Remiză",
-        language: selectedLanguage
+  try{
+    const response=await fetch("/api/analyze",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        pgn:game.pgn(),
+        moves:game.history(),
+        result:game.in_checkmate()
+          ?(game.turn()==="w"
+            ?"Negrul a câștigat prin șah mat"
+            :"Albul a câștigat prin șah mat")
+          :"Remiză",
+        language:selectedLanguage
       })
     });
 
-    const data = await readApiResponse(response);
-
+    const data=await readApiResponse(response);
     renderAnalysis(data);
-  } catch (error) {
-    output.textContent = "Eroare: " + error.message;
-
-    analysisRequested = false;
-    button.disabled = false;
-  } finally {
-    button.textContent = "📊 Analizează partida";
+  }catch(error){
+    output.textContent="Eroare: "+error.message;
+    analysisRequested=false;
+    button.disabled=false;
+  }finally{
+    button.textContent="📊 Analizează partida";
+    scanForTranslation(button);
   }
 }
 
@@ -1311,34 +1105,31 @@ async function analyzeFinalGame() {
 // PARTIDĂ NOUĂ
 // =====================================
 
-function newGame() {
+function newGame(){
   gameId++;
   game.reset();
 
-  selected = null;
-  legalMoves = [];
-  aiThinking = false;
-  viewPly = 0;
-  arrows = [];
-  analysisRequested = false;
+  selected=null;
+  legalMoves=[];
+  aiThinking=false;
+  viewPly=0;
+  arrows=[];
+  analysisRequested=false;
 
-  document.getElementById("finalAnalysis").style.display = "none";
-  document.getElementById("finalAnalysis").innerHTML = "";
+  document.getElementById("finalAnalysis").style.display="none";
+  document.getElementById("finalAnalysis").innerHTML="";
 
-  document.getElementById("analyzeGameBtn").disabled = false;
-  document.getElementById("analyzeGameBtn").textContent =
-    "📊 Analizează partida";
+  document.getElementById("analyzeGameBtn").disabled=false;
+  document.getElementById("analyzeGameBtn").textContent="📊 Analizează partida";
 
-  document.getElementById("finalAnalysisBox").style.display = "none";
+  document.getElementById("finalAnalysisBox").style.display="none";
 
-  document.getElementById("chatMessages").innerHTML =
+  document.getElementById("chatMessages").innerHTML=
     '<p class="message"><strong>Gemini:</strong> Partidă nouă! Întreabă-mă orice despre șah.</p>';
 
   render();
 
-  if (playerColor === "b") {
-    aiMove();
-  }
+  if(playerColor==="b") aiMove();
 }
 
 // =====================================
@@ -1348,9 +1139,17 @@ function newGame() {
 initLanguageSelector();
 
 document.getElementById("whiteBtn").classList.add("active");
+document.getElementById("gameContainer").style.display="none";
+document.getElementById("startScreen").style.display="flex";
 
-document.getElementById("gameContainer").style.display = "none";
-document.getElementById("startScreen").style.display = "flex";
+// Activăm observatorul după ce pagina este pregătită.
+translationObserver.observe(document.body,{
+  subtree:true,
+  childList:true,
+  characterData:true,
+  attributes:true,
+  attributeFilter:["placeholder","title"]
+});
 </script>
 </body>
 </html>
