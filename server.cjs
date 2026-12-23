@@ -7,6 +7,7 @@ const { Worker } = require("worker_threads");
 const Database = require("better-sqlite3");
 const { Chess } = require("chess.js");
 const { GoogleGenAI } = require("@google/genai");
+const { chooseMove: chooseEngineMove, LEVELS } = require("./engine.js");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -656,47 +657,15 @@ async function chooseMove(fen, difficulty) {
 
   if (isGameOver(game)) throw new Error("Partida s-a terminat.");
 
-  const moves = game.moves({ verbose:true });
-  if (!moves.length) throw new Error("Nu există mutări legale.");
-
-  if (difficulty==="easy") {
-    const selected=moves[Math.floor(Math.random()*moves.length)];
-    return { move:toUci(selected), nodes:0, elapsed:0, depth:0 };
-  }
-
-  const fenBefore=game.fen();
-  const color=game.turn();
-  const analysis=await analyzeBestMove(fenBefore,difficulty);
-
-  let bestMove=null;
-  let bestScore=color==="w"?-Infinity:Infinity;
-
-  for (const item of analysis.scores||[]) {
-    const legalMove=moves.find(move=>toUci(move)===item.move);
-    if (!legalMove) continue;
-
-    let score=item.score;
-    const bonus=learnedBonus(fenBefore,item.move);
-    score+=color==="w"?bonus:-bonus;
-
-    if (
-      (color==="w" && score>bestScore) ||
-      (color==="b" && score<bestScore)
-    ) {
-      bestScore=score;
-      bestMove=legalMove;
-    }
-  }
-
-  if (!bestMove) {
-    bestMove=moves.find(move=>toUci(move)===analysis.move)||moves[0];
-  }
+  const result = chooseEngineMove(fen, difficulty);
+  if (!result) throw new Error("Motorul nu a găsit o mutare.");
 
   return {
-    move:toUci(bestMove),
-    nodes:analysis.nodes||0,
-    elapsed:analysis.elapsed||0,
-    depth:analysis.depth||0
+    move: result.from + result.to + (result.promotion || ""),
+    nodes: result.nodes || 0,
+    elapsed: 0,
+    depth: result.completedDepth || result.depth || 0,
+    score: result.score
   };
 }
 
@@ -824,7 +793,7 @@ app.post("/api/move", async (req,res) => {
       difficulty=oldDepth>=18?"hard":oldDepth>0?"medium":"easy";
     }
 
-    if (!["easy","medium","hard"].includes(difficulty)) {
+    if (!Object.prototype.hasOwnProperty.call(LEVELS,difficulty)) {
       return res.status(400).json({error:"Dificultate necunoscută."});
     }
 
@@ -1079,8 +1048,8 @@ app.listen(PORT,"0.0.0.0",() => {
   console.log("       MOTOR PROPRIU DE SAH");
   console.log("================================");
   console.log("Server pornit pe portul "+PORT);
-  console.log("Căutare: ITERATIVĂ");
-  console.log("Workeri: 1");
+  console.log("Motor: engine.js (căutare iterativă)");
+  console.log("Niveluri: beginner, easy, medium, hard, expert, master");
   console.log("Timp mediu: aproximativ 0.65 secunde");
   console.log("Timp greu: aproximativ 1.8 secunde");
   console.log("Stockfish: dezactivat");

@@ -171,6 +171,7 @@ let difficulty="medium";
 let selected=null;
 let legalMoves=[];
 let aiThinking=false;
+let aiErrorMessage="";
 let gameId=0;
 let viewPly=0;
 let arrows=[];
@@ -182,7 +183,8 @@ let analysisRequested=false;
 // LIMBI
 // =====================================
 
-const LANGUAGES = [["Afrikaans","Afrikaans"],["Albanian","Shqip"],["Amharic","አማርኛ"],["Arabic","العربية"],
+const LANGUAGES = [
+["Afrikaans","Afrikaans"],["Albanian","Shqip"],["Amharic","አማርኛ"],["Arabic","العربية"],
 ["Armenian","Հայերեն"],["Azerbaijani","Azərbaycan"],["Basque","Euskara"],["Belarusian","Беларуская"],
 ["Bengali","বাংলা"],["Bosnian","Bosanski"],["Bulgarian","Български"],["Burmese","မြန်မာ"],
 ["Catalan","Català"],["Chinese (Simplified)","简体中文"],["Chinese (Traditional)","繁體中文"],
@@ -405,6 +407,7 @@ function setInterfaceLanguage(language){
 
   pendingText.clear();
 
+  // Revenim la textele originale înainte de o nouă traducere.
   const walker=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);
   let node;
 
@@ -514,8 +517,6 @@ function previousMove(){goToPly(viewPly-1)}
 function nextMove(){goToPly(viewPly+1)}
 
 function renderHistory(){
-  historyEl.innerHTML="";
-  const moves=getHistory()};function renderHistory(){
   historyEl.innerHTML="";
   const moves=getHistory();
 
@@ -771,6 +772,7 @@ async function aiMove(){
   if(game.game_over()||game.turn()!==aiColor||aiThinking) return;
 
   aiThinking=true;
+  aiErrorMessage="";
   selected=null;
   legalMoves=[];
 
@@ -819,21 +821,30 @@ async function aiMove(){
     });
 
     if(!result) throw new Error("Mutarea AI nu este legală.");
+    aiErrorMessage="";
     viewPly=game.history().length;
   }catch(error){
-    console.error(error);
-    statusEl.textContent="Eroare AI: "+error.message;
+    console.error("EROARE AI:",error);
+    aiErrorMessage=error.message||"Eroare necunoscută la motor.";
+    addChatMessage("Eroare AI",aiErrorMessage);
   }finally{
     if(currentGame===gameId){
       aiThinking=false;
       render();
     }
   }
-}// =====================================
+}
+
+// =====================================
 // STATUS
 // =====================================
 
 function updateStatus(){
+  if(aiErrorMessage){
+    statusEl.textContent="⚠️ AI: "+aiErrorMessage;
+    return;
+  }
+
   if(viewPly!==game.history().length){
     statusEl.textContent="Vizualizezi o poziție anterioară";
     return;
@@ -1110,6 +1121,7 @@ function newGame(){
   selected=null;
   legalMoves=[];
   aiThinking=false;
+  aiErrorMessage="";
   viewPly=0;
   arrows=[];
   analysisRequested=false;

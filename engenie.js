@@ -1,3 +1,4 @@
+
 "use strict";
 
 const { Chess } = require("chess.js");
@@ -10,8 +11,8 @@ const LEVELS = {
   easy:     { depth:2, time:350 },
   medium:   { depth:3, time:800 },
   hard:     { depth:4, time:1600 },
-  expert:   { depth:5, time:3000 },
-  master:   { depth:6, time:5000 }
+  expert:   { depth:5, time:1800 },
+  master:   { depth:6, time:2500 }
 };
 
 const MATE = 100000;
@@ -49,10 +50,18 @@ function evaluate(game) {
 
 function moveScore(move) {
   let score = 0;
-  if (move.captured) score += 10000 + VALUES[move.captured]*10 - VALUES[move.piece];
-  if (move.promotion) score += 8000 + VALUES[move.promotion];
+
+  if (move.captured) {
+    score += 10000 + VALUES[move.captured]*10 - VALUES[move.piece];
+  }
+
+  if (move.promotion) {
+    score += 8000 + VALUES[move.promotion];
+  }
+
   if (move.san && move.san.includes("+")) score += 500;
   if (move.san && move.san.includes("#")) score += 50000;
+
   return score;
 }
 
@@ -62,6 +71,7 @@ function orderedMoves(moves) {
 
 function quiescence(game, alpha, beta, depth=5) {
   nodes++;
+
   if (Date.now() >= deadline) {
     expired = true;
     return evaluate(game);
@@ -78,6 +88,7 @@ function quiescence(game, alpha, beta, depth=5) {
   if (depth <= 0) return standPat;
 
   let moves = game.moves({ verbose:true });
+
   if (inCheck) {
     if (!moves.length) return -MATE;
   } else {
@@ -89,24 +100,38 @@ function quiescence(game, alpha, beta, depth=5) {
 
   for (const move of moves) {
     if (expired) break;
+
     const next = new Chess(game.fen());
-    next.move({ from:move.from, to:move.to, promotion:move.promotion });
+
+    next.move({
+      from:move.from,
+      to:move.to,
+      promotion:move.promotion
+    });
+
     const score = -quiescence(next, -beta, -alpha, depth-1);
+
     if (score >= beta) return beta;
     if (score > alpha) alpha = score;
   }
+
   return alpha;
 }
 
 function search(game, depth, alpha, beta, ply=0) {
   nodes++;
+
   if (Date.now() >= deadline) {
     expired = true;
     return evaluate(game);
   }
+
   if (game.in_checkmate()) return -MATE + ply;
   if (game.in_draw()) return 0;
-  if (depth <= 0) return quiescence(game, alpha, beta);
+
+  if (depth <= 0) {
+    return quiescence(game, alpha, beta);
+  }
 
   const key = game.fen();
   const originalAlpha = alpha;
@@ -117,42 +142,69 @@ function search(game, depth, alpha, beta, ply=0) {
     if (cached.flag === "exact") return cached.score;
     if (cached.flag === "lower") alpha = Math.max(alpha, cached.score);
     if (cached.flag === "upper") beta = Math.min(beta, cached.score);
+
     if (alpha >= beta) return cached.score;
   }
 
   const moves = orderedMoves(game.moves({ verbose:true }));
-  if (!moves.length) return game.in_check() ? -MATE+ply : 0;
+
+  if (!moves.length) {
+    return game.in_check() ? -MATE+ply : 0;
+  }
 
   let bestScore = -Infinity;
+
   for (const move of moves) {
     if (expired) break;
+
     const next = new Chess(game.fen());
-    next.move({ from:move.from, to:move.to, promotion:move.promotion });
+
+    next.move({
+      from:move.from,
+      to:move.to,
+      promotion:move.promotion
+    });
+
     const score = -search(next, depth-1, -beta, -alpha, ply+1);
+
     if (score > bestScore) bestScore = score;
     if (score > alpha) alpha = score;
+
     if (alpha >= beta) break;
   }
 
-  if (!Number.isFinite(bestScore)) bestScore = evaluate(game);
+  if (!Number.isFinite(bestScore)) {
+    bestScore = evaluate(game);
+  }
 
   let flag = "exact";
+
   if (bestScore <= originalAlpha) flag = "upper";
   else if (bestScore >= originalBeta) flag = "lower";
 
   if (!expired) {
-    TABLE.set(key, { depth, score:bestScore, flag });
-    if (TABLE.size > 100000) TABLE.delete(TABLE.keys().next().value);
+    TABLE.set(key, {
+      depth,
+      score:bestScore,
+      flag
+    });
+
+    if (TABLE.size > 100000) {
+      TABLE.delete(TABLE.keys().next().value);
+    }
   }
+
   return bestScore;
 }
 
 function chooseMove(fen, difficulty="medium") {
   const game = new Chess(fen);
+
   if (game.game_over()) return null;
 
   const settings = LEVELS[difficulty] || LEVELS.medium;
   const legalMoves = game.moves({ verbose:true });
+
   if (!legalMoves.length) return null;
 
   deadline = Date.now() + settings.time;
@@ -165,6 +217,7 @@ function chooseMove(fen, difficulty="medium") {
 
   for (let depth=1; depth<=settings.depth; depth++) {
     if (Date.now() >= deadline) break;
+
     expired = false;
 
     let currentBest = bestMove;
@@ -172,6 +225,7 @@ function chooseMove(fen, difficulty="medium") {
     let alpha = -Infinity;
 
     const moves = orderedMoves(game.moves({ verbose:true }));
+
     for (const move of moves) {
       if (Date.now() >= deadline) {
         expired = true;
@@ -179,14 +233,22 @@ function chooseMove(fen, difficulty="medium") {
       }
 
       const next = new Chess(game.fen());
-      next.move({ from:move.from, to:move.to, promotion:move.promotion });
+
+      next.move({
+        from:move.from,
+        to:move.to,
+        promotion:move.promotion
+      });
+
       const score = -search(next, depth-1, -Infinity, -alpha, 1);
 
       if (score > currentScore) {
         currentScore = score;
         currentBest = move;
       }
+
       if (score > alpha) alpha = score;
+
       if (expired) break;
     }
 
@@ -212,4 +274,9 @@ function chooseMove(fen, difficulty="medium") {
   };
 }
 
-module.exports = { chooseMove, evaluate, LEVELS, VALUES };
+module.exports = {
+  chooseMove,
+  evaluate,
+  LEVELS,
+  VALUES
+};
