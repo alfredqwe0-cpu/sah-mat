@@ -16,6 +16,39 @@ app.use(express.json({ limit: "2mb" }));
 app.use(express.static(__dirname));
 
 // =====================================
+// COMPATIBILITATE CHESS.JS
+// =====================================
+
+function isGameOver(game) {
+  return typeof game.isGameOver === "function"
+    ? game.isGameOver()
+    : game.game_over();
+}
+
+function isCheckmate(game) {
+  return typeof game.isCheckmate === "function"
+    ? game.isCheckmate()
+    : game.in_checkmate();
+}
+
+function isDraw(game) {
+  return typeof game.isDraw === "function"
+    ? game.isDraw()
+    : game.in_draw();
+}
+
+function loadPgn(game, pgn) {
+  if (typeof game.loadPgn === "function") {
+    game.loadPgn(pgn);
+  } else {
+    const result = game.load_pgn(pgn);
+    if (result === false) {
+      throw new Error("PGN invalid.");
+    }
+  }
+}
+
+// =====================================
 // GEMINI
 // =====================================
 
@@ -23,7 +56,8 @@ const ai = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   : null;
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL =
+  process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 // =====================================
 // SQLITE
@@ -38,6 +72,8 @@ if (!fs.existsSync(dataFolder)) {
 const db = new Database(path.join(dataFolder, "chess.db"));
 
 db.pragma("journal_mode = WAL");
+db.pragma("synchronous = NORMAL");
+db.pragma("cache_size = -8000");
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS positions (
@@ -102,14 +138,14 @@ const PIECE_VALUES = {
 // =====================================
 
 function evaluate(game) {
-  if (game.in_checkmate()) {
+  if (isCheckmate(game)) {
     return game.turn() === "w" ? -100000 : 100000;
   }
 
-  if (game.in_draw()) return 0;
+  if (isDraw(game)) return 0;
 
-  let score = 0;
   const board = game.board();
+  let score = 0;
 
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
@@ -117,22 +153,18 @@ function evaluate(game) {
 
       if (!piece) continue;
 
-      const value = PIECE_VALUES[piece.type];
-
       const center =
         3.5 -
         (Math.abs(3.5 - r) + Math.abs(3.5 - c)) / 2;
 
-      let positional = center * 4;
+      let value = PIECE_VALUES[piece.type] + center * 4;
 
       if (piece.type === "p") {
-        positional +=
+        value +=
           (piece.color === "w" ? 6 - r : r - 1) * 5;
       }
 
-      const total = value + positional;
-
-      score += piece.color === "w" ? total : -total;
+      score += piece.color === "w" ? value : -value;
     }
   }
 
@@ -140,31 +172,48 @@ function evaluate(game) {
 }
 
 // =====================================
-// ORDONARE MUTĂRI
+// MUTĂRI
 // =====================================
-
-function orderMoves(moves) {
-  return moves.sort((a, b) => {
-    const score = move =>
-      (move.captured ? 10 : 0) +
-      (move.promotion ? 20 : 0);
-
-    return score(b) - score(a);
-  });
-}
 
 function toUci(move) {
   return move.from + move.to + (move.promotion || "");
 }
 
+function orderMoves(moves) {
+  return moves.sort((a, b) => {
+    function score(move) {
+      let value = 0;
+
+      if (move.captured) {
+        value +=
+          1000 +
+          PIECE_VALUES[move.captured] -
+          PIECE_VALUES[move.piece] / 10;
+      }
+
+      if (move.promotion) {
+        value += 2000 + PIECE_VALUES[move.promotion];
+      }
+
+      if (move.san && move.san.includes("+")) {
+        value += 100;
+      }
+
+      return value;
+    }
+
+    return score(b) - score(a);
+  });
+}
+
 // =====================================
-// MINIMAX PENTRU ANALIZA PARTIDELOR
+// MINIMAX ANALIZĂ
 // =====================================
 
 function minimax(game, depth, alpha, beta, budget) {
   if (
     depth <= 0 ||
-    game.game_over() ||
+    isGameOver(game) ||
     budget.nodes >= budget.maxNodes
   ) {
     return evaluate(game);
@@ -179,7 +228,11 @@ function minimax(game, depth, alpha, beta, budget) {
     let best = -Infinity;
 
     for (const move of moves) {
-      game.move(move);
+      game.move({
+        from: move.from,
+        to: move.to,
+        promotion: move.promotion
+      });
 
       let value;
 
@@ -209,7 +262,11 @@ function minimax(game, depth, alpha, beta, budget) {
   let best = Infinity;
 
   for (const move of moves) {
-    game.move(move);
+    game.move({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion
+    });
 
     let value;
 
@@ -237,7 +294,7 @@ function minimax(game, depth, alpha, beta, budget) {
 }
 
 // =====================================
-// ÎNVĂȚARE DIN MUTĂRILE ANTERIOARE
+// ÎNVĂȚARE
 // =====================================
 
 function learnedBonus(fen, uci) {
@@ -245,13 +302,14 @@ function learnedBonus(fen, uci) {
 
   if (!row || !row.visits) return 0;
 
-  const rate = (row.wins + row.draws * 0.5) / row.visits;
+  const rate =
+    (row.wins + row.draws * 0.5) / row.visits;
 
   return (rate - 0.5) * 80;
 }
 
 // =====================================
-// MOTOR OPTIMIZAT - WORKER
+// MOTOR DE ȘAH - WORKER
 // =====================================
 
 const WORKER_CODE = `
@@ -267,6 +325,24 @@ const VALUES = {
   k: 20000
 };
 
+function isGameOver(game) {
+  return typeof game.isGameOver === "function"
+    ? game.isGameOver()
+    : game.game_over();
+}
+
+function isCheckmate(game) {
+  return typeof game.isCheckmate === "function"
+    ? game.isCheckmate()
+    : game.in_checkmate();
+}
+
+function isDraw(game) {
+  return typeof game.isDraw === "function"
+    ? game.isDraw()
+    : game.in_draw();
+}
+
 const deadline = Date.now() + workerData.timeMs;
 const maxNodes = workerData.maxNodes;
 
@@ -276,11 +352,11 @@ let stopped = false;
 const transposition = new Map();
 
 function evaluate(game) {
-  if (game.in_checkmate()) {
+  if (isCheckmate(game)) {
     return game.turn() === "w" ? -100000 : 100000;
   }
 
-  if (game.in_draw()) return 0;
+  if (isDraw(game)) return 0;
 
   const board = game.board();
   let score = 0;
@@ -298,7 +374,8 @@ function evaluate(game) {
       let value = VALUES[p.type] + center * 4;
 
       if (p.type === "p") {
-        value += (p.color === "w" ? 6 - r : r - 1) * 5;
+        value +=
+          (p.color === "w" ? 6 - r : r - 1) * 5;
       }
 
       score += p.color === "w" ? value : -value;
@@ -325,7 +402,10 @@ function moveScore(move) {
   let score = 0;
 
   if (move.captured) {
-    score += 1000 + VALUES[move.captured] - VALUES[move.piece] / 10;
+    score +=
+      1000 +
+      VALUES[move.captured] -
+      VALUES[move.piece] / 10;
   }
 
   if (move.promotion) {
@@ -340,13 +420,15 @@ function moveScore(move) {
 }
 
 function orderMoves(moves) {
-  return moves.sort((a, b) => moveScore(b) - moveScore(a));
+  return moves.sort((a, b) =>
+    moveScore(b) - moveScore(a)
+  );
 }
 
 function search(game, depth, alpha, beta) {
   if (checkStop()) return evaluate(game);
 
-  if (depth <= 0 || game.game_over()) {
+  if (depth <= 0 || isGameOver(game)) {
     return evaluate(game);
   }
 
@@ -357,7 +439,9 @@ function search(game, depth, alpha, beta) {
   const cached = transposition.get(key);
 
   if (cached) {
-    if (cached.flag === "exact") return cached.score;
+    if (cached.flag === "exact") {
+      return cached.score;
+    }
 
     if (cached.flag === "lower") {
       alpha = Math.max(alpha, cached.score);
@@ -378,7 +462,11 @@ function search(game, depth, alpha, beta) {
   for (const move of moves) {
     if (stopped) break;
 
-    game.move(move);
+    game.move({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion
+    });
 
     let score;
 
@@ -412,10 +500,7 @@ function search(game, depth, alpha, beta) {
       flag = "lower";
     }
 
-    transposition.set(key, {
-      score: best,
-      flag
-    });
+    transposition.set(key, { score: best, flag });
   }
 
   return best;
@@ -453,7 +538,11 @@ function run() {
         break;
       }
 
-      game.move(move);
+      game.move({
+        from: move.from,
+        to: move.to,
+        promotion: move.promotion
+      });
 
       let score;
 
@@ -474,7 +563,10 @@ function run() {
       }
 
       scores.push({
-        move: move.from + move.to + (move.promotion || ""),
+        move:
+          move.from +
+          move.to +
+          (move.promotion || ""),
         score
       });
     }
@@ -520,7 +612,7 @@ try {
 `;
 
 // =====================================
-// ANALIZĂ CU UN SINGUR WORKER
+// ANALIZĂ WORKER
 // =====================================
 
 function analyzeBestMove(fen, difficulty) {
@@ -528,25 +620,37 @@ function analyzeBestMove(fen, difficulty) {
     const game = new Chess(fen);
     const legalMoves = game.moves({ verbose: true });
 
+    if (!legalMoves.length) {
+      resolve({
+        move: null,
+        scores: [],
+        nodes: 0,
+        depth: 0,
+        elapsed: 0
+      });
+      return;
+    }
+
     const fallbackMove = toUci(legalMoves[0]);
     const startTime = Date.now();
 
     const settings = difficulty === "hard"
       ? {
-          timeMs: 2500,
-          maxNodes: 220000,
-          maxDepth: 9
+          timeMs: 1800,
+          maxNodes: 160000,
+          maxDepth: 8
         }
       : {
-          timeMs: 900,
-          maxNodes: 70000,
+          timeMs: 650,
+          maxNodes: 50000,
           maxDepth: 6
         };
 
     let finished = false;
     let lastResult = null;
-
     let worker;
+
+    let timer;
 
     function finish(result) {
       if (finished) return;
@@ -577,9 +681,9 @@ function analyzeBestMove(fen, difficulty) {
       }
     }
 
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       finish(lastResult);
-    }, settings.timeMs + 500);
+    }, settings.timeMs + 700);
 
     try {
       worker = new Worker(WORKER_CODE, {
@@ -594,6 +698,7 @@ function analyzeBestMove(fen, difficulty) {
         if (finished) return;
 
         if (message.error) {
+          console.error("EROARE WORKER:", message.error);
           finish(lastResult);
           return;
         }
@@ -639,13 +744,13 @@ function analyzeBestMove(fen, difficulty) {
 }
 
 // =====================================
-// ALEGEREA MUTĂRII AI
+// ALEGERE MUTARE AI
 // =====================================
 
 async function chooseMove(fen, difficulty) {
   const game = new Chess(fen);
 
-  if (game.game_over()) {
+  if (isGameOver(game)) {
     throw new Error("Partida s-a terminat.");
   }
 
@@ -687,7 +792,6 @@ async function chooseMove(fen, difficulty) {
     if (!legalMove) continue;
 
     let score = item.score;
-
     const bonus = learnedBonus(fenBefore, item.move);
 
     score += color === "w" ? bonus : -bonus;
@@ -716,7 +820,7 @@ async function chooseMove(fen, difficulty) {
 }
 
 // =====================================
-// ANALIZA POZIȚIILOR
+// ANALIZĂ POZIȚII
 // =====================================
 
 function evaluateCandidate(game, move, nodeLimit = 35) {
@@ -800,11 +904,7 @@ function classifyMove(loss) {
 function analyzeGameMoves(pgn) {
   const replay = new Chess();
 
-  const loaded = replay.load_pgn(pgn);
-
-  if (!loaded) {
-    throw new Error("Partida PGN nu este validă.");
-  }
+  loadPgn(replay, pgn);
 
   const history = replay.history({ verbose: true });
 
@@ -901,6 +1001,12 @@ app.post("/api/move", async (req, res) => {
 
     const result = await chooseMove(fen, difficulty);
 
+    if (!result.move) {
+      return res.status(400).json({
+        error: "Motorul nu a găsit o mutare."
+      });
+    }
+
     savePosition.run(fen);
 
     return res.json({
@@ -913,16 +1019,14 @@ app.post("/api/move", async (req, res) => {
   } catch (error) {
     console.error("EROARE MOTOR:", error);
 
-    if (!res.headersSent) {
-      return res.status(400).json({
-        error: error.message || "Eroare motor șah."
-      });
-    }
+    return res.status(400).json({
+      error: error.message || "Eroare motor șah."
+    });
   }
 });
 
 // =====================================
-// ÎNVĂȚARE DIN PARTIDE
+// ÎNVĂȚARE
 // =====================================
 
 app.post("/api/learn", (req, res) => {
@@ -965,7 +1069,7 @@ app.post("/api/learn", (req, res) => {
 
           played = game.move(move);
         } else if (typeof item === "string") {
-          played = game.move(item, { sloppy: true });
+          played = game.move(item);
         }
 
         if (!played) {
@@ -1081,7 +1185,8 @@ Do not invent moves or claim that you have calculated something you have not cal
     });
 
     return res.json({
-      answer: response.text || "Nu am primit un răspuns de la Gemini."
+      answer:
+        response.text || "Nu am primit un răspuns de la Gemini."
     });
   } catch (error) {
     console.error("EROARE CHAT GEMINI:", error);
@@ -1227,8 +1332,8 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log("Server pornit pe portul " + PORT);
   console.log("Căutare: ITERATIVĂ");
   console.log("Workeri: 1");
-  console.log("Timp mediu: aproximativ 0.9 secunde");
-  console.log("Timp greu: aproximativ 2.5 secunde");
+  console.log("Timp mediu: aproximativ 0.65 secunde");
+  console.log("Timp greu: aproximativ 1.8 secunde");
   console.log("Stockfish: dezactivat");
   console.log("Gemini: chat și explicații");
   console.log("Baza de date: SQLite");
