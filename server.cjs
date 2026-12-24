@@ -1,4 +1,3 @@
-
 "use strict";
 
 require("dotenv").config();
@@ -8,11 +7,9 @@ const path = require("path");
 const fs = require("fs");
 const Database = require("better-sqlite3");
 const { Chess } = require("chess.js");
+const { Worker } = require("worker_threads");
 const { GoogleGenAI } = require("@google/genai");
-const {
-  chooseMove: chooseEngineMove,
-  LEVELS
-} = require("./engine.js");
+const { LEVELS } = require("./engine.js");
 
 // =====================================
 // SERVER
@@ -32,7 +29,7 @@ const ai = process.env.GEMINI_API_KEY
   : null;
 
 const MODEL =
-  process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 async function askGemini(prompt) {
   if (!ai) {
@@ -45,6 +42,532 @@ async function askGemini(prompt) {
   });
 
   return response.text || "";
+}
+
+// =====================================
+// NIVELURI MOTOR
+// =====================================
+
+const ENGINE_SETTINGS = {
+  beginner: {
+    timeMs: 150,
+    maxNodes: 12000,
+    maxDepth: 3
+  },
+  easy: {
+    timeMs: 300,
+    maxNodes: 30000,
+    maxDepth: 4
+  },
+  medium: {
+    timeMs: 650,
+    maxNodes: 70000,
+    maxDepth: 5
+  },
+  hard: {
+    timeMs: 1200,
+    maxNodes: 150000,
+    maxDepth: 7
+  },
+  expert: {
+    timeMs: 2200,
+    maxNodes: 300000,
+    maxDepth: 9
+  },
+  master: {
+    timeMs: 3500,
+    maxNodes: 500000,
+    maxDepth: 10
+  }
+};
+
+// =====================================
+// MOTOR DE ȘAH ÎN WORKER
+// =====================================
+
+const WORKER_CODE = String.raw`
+"use strict";
+
+const { parentPort, workerData } = require("worker_threads");
+const { Chess } = require("chess.js");
+
+const VALUES = {
+  p: 100,
+  n: 320,
+  b: 330,
+  r: 500,
+  q: 900,
+  k: 20000
+};
+
+const started = Date.now();
+const deadline = started + workerData.settings.timeMs;
+const maxNodes = workerData.settings.maxNodes;
+const maxDepth = workerData.settings.maxDepth;
+
+let nodes = 0;
+let stopped = false;
+
+const table = new Map();
+const TABLE_LIMIT = 180000;
+
+function shouldStop() {
+  if (stopped) return true;
+
+  if (
+    nodes >= maxNodes ||
+    Date.now() >= deadline
+  ) {
+    stopped = true;
+    return true;
+  }
+
+  return false;
+}
+
+function evaluate(game) {
+  if (game.isCheckmate()) {
+    return game.turn() === "w" ? -100000 : 100000;
+  }
+
+  if (game.isDraw()) return 0;
+
+  const board = game.board();
+  let score = 0;
+
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const piece = board[r][c];
+      if (!piece) continue;
+
+      const color = piece.color === "w" ? 1 : -1;
+
+      const center =
+        7 - Math.abs(3.5 - r) - Math.abs(3.5 - c);
+
+      let positional = 0;
+
+      if (piece.type === "p") {
+        positional =
+          (piece.color === "w" ? 6 - r : r - 1) * 5;
+      }
+
+      if (piece.type === "n") {
+        positional = center * 7;
+      }
+
+      if (piece.type === "b") {
+        positional = center * 5;
+      }
+
+      if (piece.type === "q") {
+        positional = center * 2;
+      }
+
+      if (piece.type === "r") {
+        positional =
+          (piece.color === "w" ? 7 - r : r) * 2;
+      }
+
+      score += color * (VALUES[piece.type] + positional);
+    }
+  }
+
+  return score;
+}
+
+function movePriority(move) {
+  let score = 0;
+
+  if (move.captured) {
+    score += 10000 +
+      VALUES[move.captured] * 10 -
+      VALUES[move.piece];
+  }
+
+  if (move.promotion) {
+    score += 15000 + VALUES[move.promotion];
+  }
+
+  if (move.san && move.san.includes("+")) {
+    score += 500;
+  }
+
+  if (move.san && move.san.includes("#")) {
+    score += 30000;
+  }
+
+  return score;
+}
+
+function orderedMoves(game, moves) {
+  return moves.sort((a, b) => {
+    return movePriority(b) - movePriority(a);
+  });
+}
+
+function quiescence(game, alpha, beta, ply) {
+  nodes++;
+
+  if ((nodes & 127) === 0 && shouldStop()) {
+    return evaluate(game);
+  }
+
+  if (ply >= 8) {
+    return evaluate(game);
+  }
+
+  if (game.isCheckmate()) {
+    return game.turn() === "w" ? -100000 : 100000;
+  }
+
+  if (game.isDraw()) return 0;
+
+  const inCheck = game.isCheck();
+  const standPat = evaluate(game);
+
+  if (!inCheck) {
+    if (game.turn() === "w") {
+      if (standPat >= beta) return beta;
+      if (standPat > alpha) alpha = standPat;
+    } else {
+      if (standPat <= alpha) return alpha;
+      if (standPat < beta) beta = standPat;
+    }
+  }
+
+  let moves = game.moves({ verbose: true });
+
+  if (!inCheck) {
+    moves = moves.filter(move =>
+      move.captured || move.promotion
+    );
+  }
+
+  orderedMoves(game, moves);
+
+  if (inCheck && moves.length === 0) {
+    return evaluate(game);
+  }
+
+  for (const move of moves) {
+    if (shouldStop()) break;
+
+    game.move({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion
+    });
+
+    const score = quiescence(
+      game,
+      alpha,
+      beta,
+      ply + 1
+    );
+
+    game.undo();
+
+    if (game.turn() === "w") {
+      if (score > alpha) alpha = score;
+    } else {
+      if (score < beta) beta = score;
+    }
+
+    if (alpha >= beta) break;
+  }
+
+  return game.turn() === "w" ? alpha : beta;
+}
+
+function search(game, depth, alpha, beta, ply) {
+  nodes++;
+
+  if ((nodes & 127) === 0 && shouldStop()) {
+    return evaluate(game);
+  }
+
+  if (game.isCheckmate()) {
+    return game.turn() === "w"
+      ? -100000 + ply
+      : 100000 - ply;
+  }
+
+  if (game.isDraw()) return 0;
+
+  if (depth <= 0) {
+    return quiescence(game, alpha, beta, 0);
+  }
+
+  const originalAlpha = alpha;
+  const originalBeta = beta;
+  const key = game.fen() + "|" + depth;
+
+  const cached = table.get(key);
+
+  if (cached) {
+    if (cached.flag === "exact") {
+      return cached.score;
+    }
+
+    if (cached.flag === "lower") {
+      alpha = Math.max(alpha, cached.score);
+    }
+
+    if (cached.flag === "upper") {
+      beta = Math.min(beta, cached.score);
+    }
+
+    if (alpha >= beta) {
+      return cached.score;
+    }
+  }
+
+  const moves = orderedMoves(
+    game,
+    game.moves({ verbose: true })
+  );
+
+  if (!moves.length) {
+    return evaluate(game);
+  }
+
+  const maximizing = game.turn() === "w";
+  let bestScore = maximizing ? -Infinity : Infinity;
+
+  for (const move of moves) {
+    if (shouldStop()) break;
+
+    game.move({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion
+    });
+
+    const score = search(
+      game,
+      depth - 1,
+      alpha,
+      beta,
+      ply + 1
+    );
+
+    game.undo();
+
+    if (maximizing) {
+      if (score > bestScore) bestScore = score;
+      if (bestScore > alpha) alpha = bestScore;
+    } else {
+      if (score < bestScore) bestScore = score;
+      if (bestScore < beta) beta = bestScore;
+    }
+
+    if (alpha >= beta || stopped) break;
+  }
+
+  if (!Number.isFinite(bestScore)) {
+    bestScore = evaluate(game);
+  }
+
+  let flag = "exact";
+
+  if (bestScore <= originalAlpha) {
+    flag = "upper";
+  } else if (bestScore >= originalBeta) {
+    flag = "lower";
+  }
+
+  if (table.size >= TABLE_LIMIT) {
+    table.clear();
+  }
+
+  table.set(key, {
+    score: bestScore,
+    flag
+  });
+
+  return bestScore;
+}
+
+function run() {
+  const game = new Chess(workerData.fen);
+  const rootMoves = orderedMoves(
+    game,
+    game.moves({ verbose: true })
+  );
+
+  if (!rootMoves.length) {
+    parentPort.postMessage({
+      done: true,
+      result: null,
+      nodes
+    });
+    return;
+  }
+
+  let bestMove = rootMoves[0];
+  let bestScore = evaluate(game);
+  let completedDepth = 0;
+
+  for (
+    let depth = 1;
+    depth <= maxDepth;
+    depth++
+  ) {
+    if (shouldStop()) break;
+
+    let iterationBestMove = null;
+    let iterationBestScore =
+      game.turn() === "w" ? -Infinity : Infinity;
+
+    let alpha = -Infinity;
+    let beta = Infinity;
+
+    for (const move of rootMoves) {
+      if (shouldStop()) break;
+
+      game.move({
+        from: move.from,
+        to: move.to,
+        promotion: move.promotion
+      });
+
+      const score = search(
+        game,
+        depth - 1,
+        alpha,
+        beta,
+        1
+      );
+
+      game.undo();
+
+      if (game.turn() === "w") {
+        if (score > iterationBestScore) {
+          iterationBestScore = score;
+          iterationBestMove = move;
+        }
+
+        alpha = Math.max(alpha, iterationBestScore);
+      } else {
+        if (score < iterationBestScore) {
+          iterationBestScore = score;
+          iterationBestMove = move;
+        }
+
+        beta = Math.min(beta, iterationBestScore);
+      }
+    }
+
+    if (iterationBestMove && !stopped) {
+      bestMove = iterationBestMove;
+      bestScore = iterationBestScore;
+      completedDepth = depth;
+    }
+
+    if (stopped) break;
+  }
+
+  parentPort.postMessage({
+    done: true,
+    result: {
+      move:
+        bestMove.from +
+        bestMove.to +
+        (bestMove.promotion || ""),
+      score: bestScore,
+      depth: completedDepth
+    },
+    nodes,
+    elapsed: Date.now() - started
+  });
+}
+
+try {
+  run();
+} catch (error) {
+  parentPort.postMessage({
+    error: error.message || "Eroare în motor."
+  });
+}
+`;
+
+// =====================================
+// PORNIRE MOTOR WORKER
+// =====================================
+
+function analyzeBestMove(fen, difficulty) {
+  const settings =
+    ENGINE_SETTINGS[difficulty] ||
+    ENGINE_SETTINGS.medium;
+
+  return new Promise((resolve, reject) => {
+    let finished = false;
+
+    const worker = new Worker(WORKER_CODE, {
+      eval: true,
+      workerData: {
+        fen,
+        settings
+      }
+    });
+
+    const timeout = setTimeout(() => {
+      if (finished) return;
+
+      finished = true;
+
+      worker.terminate();
+
+      reject(
+        new Error("Motorul a depășit timpul de calcul.")
+      );
+    }, settings.timeMs + 1500);
+
+    function finish(callback, value) {
+      if (finished) return;
+
+      finished = true;
+      clearTimeout(timeout);
+
+      worker.terminate().finally(() => {
+        callback(value);
+      });
+    }
+
+    worker.on("message", message => {
+      if (message.error) {
+        finish(
+          reject,
+          new Error(message.error)
+        );
+        return;
+      }
+
+      if (message.done) {
+        finish(resolve, {
+          ...(message.result || {}),
+          nodes: message.nodes || 0,
+          elapsed: message.elapsed || 0
+        });
+      }
+    });
+
+    worker.on("error", error => {
+      finish(reject, error);
+    });
+
+    worker.on("exit", code => {
+      if (!finished && code !== 0) {
+        finish(
+          reject,
+          new Error(
+            "Worker-ul motorului s-a oprit cu codul " + code
+          )
+        );
+      }
+    });
+  });
 }
 
 // =====================================
@@ -170,8 +693,7 @@ function parseUci(uci) {
 }
 
 // =====================================
-// EVALUARE POZIȚIE
-// Scor pozitiv = avantaj alb.
+// EVALUARE POZIȚIE PENTRU ANALIZĂ
 // =====================================
 
 function evaluate(game) {
@@ -197,10 +719,8 @@ function evaluate(game) {
 
       const center =
         7 -
-        (
-          Math.abs(3.5 - r) +
-          Math.abs(3.5 - c)
-        );
+        Math.abs(3.5 - r) -
+        Math.abs(3.5 - c);
 
       let positional = 0;
 
@@ -331,26 +851,35 @@ function getBestMoveAnalysis(game) {
 }
 
 function detectSacrifice(game, move) {
-  const copy = new Chess(game.fen());
+  try {
+    const copy = new Chess(game.fen());
 
-  const color = game.turn();
-  const opponent = color === "w" ? "b" : "w";
+    const color = game.turn();
+    const opponent = color === "w" ? "b" : "w";
 
-  copy.move({
-    from: move.from,
-    to: move.to,
-    promotion: move.promotion
-  });
+    const played = copy.move({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion
+    });
 
-  if (typeof copy.isAttacked !== "function") {
+    if (!played) return false;
+
+    if (typeof copy.isAttacked !== "function") {
+      return false;
+    }
+
+    const attacked = copy.isAttacked(move.to, opponent);
+    const defended = copy.isAttacked(move.to, color);
+
+    return (
+      attacked &&
+      !defended &&
+      VALUES[move.piece] >= VALUES.n
+    );
+  } catch {
     return false;
   }
-
-  const attacked = copy.isAttacked(move.to, opponent);
-  const defended = copy.isAttacked(move.to, color);
-
-  return attacked && !defended &&
-    VALUES[move.piece] >= VALUES.n;
 }
 
 function analyzeGameMoves(pgn) {
@@ -373,6 +902,7 @@ function analyzeGameMoves(pgn) {
     const move = history[i];
     const color = game.turn();
 
+    const beforeFen = game.fen();
     const before = getBestMoveAnalysis(game);
 
     const actualMove = game.move({
@@ -405,8 +935,10 @@ function analyzeGameMoves(pgn) {
     });
 
     const isOnlyMove = closeMoves.length === 1;
+
+    // Folosim poziția de DINAINTEA mutării.
     const isSacrifice = detectSacrifice(
-      new Chess(replay.fen()),
+      new Chess(beforeFen),
       actualMove
     );
 
@@ -544,8 +1076,8 @@ app.get("/api/health", (req, res) => {
   return res.json({
     success: true,
     message: "Serverul funcționează.",
-    engine: "engine.js",
-    levels: Object.keys(LEVELS)
+    engine: "Worker alpha-beta + quiescence",
+    levels: Object.keys(ENGINE_SETTINGS)
   });
 });
 
@@ -558,14 +1090,14 @@ app.post("/api/move", async (req, res) => {
     const body = req.body || {};
     const fen = body.fen;
 
-    let difficulty = String(
+    const difficulty = String(
       body.difficulty ||
       body.level ||
       "medium"
     ).toLowerCase();
 
     if (!Object.prototype.hasOwnProperty.call(
-      LEVELS,
+      ENGINE_SETTINGS,
       difficulty
     )) {
       return res.status(400).json({
@@ -590,31 +1122,26 @@ app.post("/api/move", async (req, res) => {
       });
     }
 
-    const result = chooseEngineMove(
+    const result = await analyzeBestMove(
       fen,
       difficulty
     );
 
-    if (
-      !result ||
-      !result.from ||
-      !result.to
-    ) {
+    if (!result || !result.move) {
       return res.status(500).json({
         error: "Motorul nu a găsit o mutare."
       });
     }
 
-    // Verificăm dacă mutarea motorului este legală.
-    const testGame = new Chess(fen);
-
-    const legalMove = testGame.move({
-      from: result.from,
-      to: result.to,
-      promotion: result.promotion || "q"
+    const legalMoves = game.moves({
+      verbose: true
     });
 
-    if (!legalMove) {
+    const legal = legalMoves.some(move =>
+      toUci(move) === result.move
+    );
+
+    if (!legal) {
       throw new Error(
         "Motorul a returnat o mutare ilegală."
       );
@@ -623,11 +1150,11 @@ app.post("/api/move", async (req, res) => {
     savePosition.run(fen);
 
     return res.status(200).json({
-      move: toUci(result),
+      move: result.move,
       difficulty,
       variantsChecked: result.nodes || 0,
       thinkingTime: result.elapsed || 0,
-      depth: result.completedDepth || result.depth || 0,
+      depth: result.depth || 0,
       score: result.score || 0
     });
 
@@ -883,7 +1410,7 @@ Write your entire answer in ${String(language).slice(0, 40)}.
 Game result:
 ${result || "Unknown"}
 
-The evaluations were calculated by a simple custom chess engine.
+The evaluations were calculated by a custom chess engine.
 They are approximate, not professional-engine evaluations.
 
 Move analysis:
@@ -971,8 +1498,8 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log("       MOTOR PROPRIU DE SAH");
   console.log("================================");
   console.log("Server pornit pe portul " + PORT);
-  console.log("Motor: engine.js");
-  console.log("Niveluri:", Object.keys(LEVELS).join(", "));
+  console.log("Motor: Worker alpha-beta + quiescence");
+  console.log("Niveluri:", Object.keys(ENGINE_SETTINGS).join(", "));
   console.log("Gemini:", ai ? "activ" : "fără cheie API");
   console.log("Baza de date: SQLite");
   console.log("Verificare: /api/health");
