@@ -1,4 +1,3 @@
-
 "use strict";
 
 require("dotenv").config();
@@ -466,9 +465,7 @@ function analyzeBestMove(fen, difficulty) {
       }
     });
   });
-}
-
-// =====================================
+}// =====================================
 // UTILITARE ȘAH
 // =====================================
 
@@ -681,25 +678,16 @@ function detectSacrifice(game, move) {
       promotion: move.promotion
     });
 
-    if (!played || !copy.isCheck()) {
-      // Sacrificiul poate fi și fără șah, dar trebuie să fie
-      // o mutare care lasă piesa atacată.
-      if (!played) return false;
-    }
+    if (!played) return false;
 
     const opponent = movingColor === "w" ? "b" : "w";
 
-    // Detectarea atacului se face pe tabla rezultată.
-    // Nu folosim isAttacked(), care nu este disponibil în
-    // toate versiunile chess.js.
     const attackers = copy.attackers
       ? copy.attackers(move.to, opponent)
       : [];
 
     if (!attackers.length) return false;
 
-    // Un sacrificiu candidat este doar un indiciu pentru
-    // analiză, nu dovada că mutarea este Brilliant.
     return VALUES[piece.type] >= VALUES.n;
   } catch {
     return false;
@@ -723,9 +711,6 @@ function classifyMove(loss, options = {}) {
 
   if (missedWin && loss >= 100) return "🔄 Miss";
 
-  // Nu marcăm un sacrificiu ca Brilliant doar fiindcă
-  // piesa este atacată. Este necesar și un câștig tactic
-  // sau faptul că era singura mutare bună.
   if (
     isSacrifice &&
     loss <= 15 &&
