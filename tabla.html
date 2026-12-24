@@ -803,11 +803,43 @@ async function aiMove(){
         promotion:answer[4]||"q"
       };
     }else if(answer&&typeof answer==="object"){
-      move={
-        from:answer.from,
-        to:answer.to,
-        promotion:answer.promotion||"q"
-      };
+      const answer = data.move ?? data.bestmove ?? data.uci;
+
+if (typeof answer === "string" && answer.length >= 4) {
+  move = {
+    from: answer.slice(0, 2),
+    to: answer.slice(2, 4)
+  };
+
+  // Adăugăm promovarea doar dacă serverul a trimis-o.
+  if (answer.length >= 5) {
+    move.promotion = answer[4];
+  }
+
+} else if (answer && typeof answer === "object") {
+  move = {
+    from: answer.from,
+    to: answer.to
+  };
+
+  if (answer.promotion) {
+    move.promotion = answer.promotion;
+  }
+
+} else {
+  throw new Error("Motorul nu a returnat o mutare validă.");
+}
+
+if (currentGame !== gameId) return;
+
+const result = game.move(move);
+
+if (!result) {
+  throw new Error("Mutarea AI nu este legală.");
+}
+
+aiErrorMessage = "";
+viewPly = game.history().length;
     }else{
       throw new Error("Motorul nu a returnat o mutare validă.");
     }
