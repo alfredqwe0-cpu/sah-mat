@@ -3,1195 +3,1331 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Șah cu AI</title>
+<title>Șah Mat</title>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 
 <style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#262421;color:white;font-family:Arial,sans-serif;padding:18px}
-.container{max-width:1400px;margin:auto;display:grid;grid-template-columns:180px minmax(280px,600px) minmax(250px,340px);justify-content:center;align-items:start;gap:22px}
-.sidebar,.panel{background:#312e2b;border-radius:12px;padding:15px}
-.sidebar{display:flex;flex-direction:column;gap:10px}
-h1{margin:0 0 10px;text-align:center}
-h2{font-size:20px;margin:0 0 8px}
-h3{font-size:15px;margin:12px 0 3px}
-button{border:0;border-radius:7px;padding:11px;color:white;background:#484541;cursor:pointer;font-size:14px}
-button:hover{filter:brightness(1.2)}
-button.active{background:#81b64c;color:#17200e}
-button:disabled{opacity:.5;cursor:not-allowed}
-#playerInfo,#status{color:#ddd;font-size:14px;text-align:center}
-.game{min-width:0;display:flex;flex-direction:column;align-items:center}
-#status{min-height:24px;margin:8px}
-.board-wrap{width:min(100%,600px);position:relative;aspect-ratio:1;border:8px solid #49301d;padding:18px;background:#49301d;box-shadow:0 8px 25px #0009}
-.coord-files,.coord-ranks{position:absolute;color:#ead2b0;font-size:clamp(9px,1.8vw,13px);font-weight:bold;pointer-events:none;user-select:none;display:grid;text-align:center;align-items:center}
-.coord-files{left:18px;bottom:0;width:calc(100% - 36px);height:18px;grid-template-columns:repeat(8,1fr)}
-.coord-ranks{left:0;top:18px;width:18px;height:calc(100% - 36px);grid-template-rows:repeat(8,1fr)}
-.board{width:100%;height:100%;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
-.square{min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;touch-action:manipulation}
-.light{background:#b58863}
-.dark{background:#f0d9b5}
-.piece{width:88%;height:88%;object-fit:contain;pointer-events:none;z-index:2}
-.selected{background:#f7ec59!important}
-.move::after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#0005}
-.capture::after{content:"";position:absolute;inset:3px;border:5px solid #0005;border-radius:50%}
-.last{background-image:linear-gradient(#ffff0044,#ffff0044)}
-.arrow-layer{position:absolute;inset:18px;width:calc(100% - 36px);height:calc(100% - 36px);pointer-events:none;z-index:5}
-.arrow-line{stroke:#22aaff;stroke-width:.13;stroke-linecap:round;opacity:.85;marker-end:url(#arrowHead)}
-.history{display:grid;grid-template-columns:1fr 1fr;gap:5px;max-height:230px;overflow-y:auto;margin:10px 0}
-.history button{text-align:left;padding:8px;background:#403d39}
-.history button.current{background:#81b64c;color:#17200e}
-.nav-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-.chat{display:flex;flex-direction:column;gap:8px;margin-top:15px}
-.chat-messages{min-height:100px;height:220px;overflow-y:auto;background:#242220;border-radius:8px;padding:9px;font-size:13px;line-height:1.45}
-.message{margin:0 0 10px;overflow-wrap:anywhere;white-space:pre-wrap}
-.message strong{color:#a8d875}
-.message.user strong{color:#8fcaff}
-.chat textarea{width:100%;min-height:65px;resize:vertical;border:1px solid #555;border-radius:7px;background:#242220;color:white;padding:9px;font:inherit}
-.small-note{font-size:12px;color:#bbb;line-height:1.4}
-#finalAnalysis{white-space:normal;height:auto;max-height:600px;overflow-y:auto}
-.analysis-summary{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:10px 0}
-.analysis-stat{background:#242220;border-radius:7px;padding:9px;text-align:center;font-size:13px}
-.analysis-stat strong{display:block;font-size:20px;margin-bottom:4px}
-.analysis-table-wrap{overflow-x:auto;margin:10px 0}
-.analysis-table{width:100%;border-collapse:collapse;font-size:12px;min-width:420px}
-.analysis-table th,.analysis-table td{border-bottom:1px solid #514d48;padding:8px 5px;text-align:left}
-.analysis-table th{color:#b9d995}
-.grade{display:inline-block;padding:4px 6px;border-radius:5px;background:#484541;font-weight:bold}
-.grade.good{color:#a8e68a}
-.grade.warning{color:#ffd36a}
-.grade.bad{color:#ff9a79}
-.analysis-explanation{background:#242220;border-radius:8px;padding:10px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
-@media(max-width:950px){.container{grid-template-columns:160px minmax(280px,600px)}.right-panel{grid-column:1/-1;width:100%}}
-@media(max-width:650px){
- body{padding:8px}
- .container{display:flex;flex-direction:column;align-items:stretch;gap:12px}
- .game{order:1}.sidebar{order:2}.right-panel{order:3}
- .sidebar{display:grid;grid-template-columns:1fr 1fr}
- .sidebar h2,.sidebar h3,#playerInfo,.sidebar .full{grid-column:1/-1}
- .board-wrap{width:min(94vw,600px)}
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #17191f;
+  color: #f5f5f5;
+  font-family: Arial, sans-serif;
+}
+
+button, select, input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 15px;
+  background: #343944;
+  color: white;
+}
+
+button:hover {
+  background: #4a5261;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+h1, h2, h3 {
+  margin-top: 0;
+}
+
+.container {
+  max-width: 1200px;
+  margin: auto;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.header h1 {
+  margin: 0;
+  color: #e8c66a;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 620px) minmax(260px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.board-area {
+  width: 100%;
+}
+
+.board {
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  border: 5px solid #252932;
+  border-radius: 5px;
+  overflow: hidden;
+  position: relative;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.square {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  cursor: pointer;
+}
+
+.light {
+  background: #b58863;
+}
+
+.dark {
+  background: #f0d9b5;
+}
+
+.square.selected {
+  background: #baca44;
+}
+
+.square.last-move {
+  background-image: linear-gradient(
+    rgba(255, 230, 0, .35),
+    rgba(255, 230, 0, .35)
+  );
+}
+
+.square.legal::after {
+  content: "";
+  position: absolute;
+  width: 25%;
+  height: 25%;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .25);
+}
+
+.square.legal.capture::after {
+  width: 85%;
+  height: 85%;
+  background: transparent;
+  border: 5px solid rgba(0, 0, 0, .25);
+}
+
+.piece {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.coordinates {
+  position: absolute;
+  font-size: 10px;
+  font-weight: bold;
+  opacity: .75;
+  pointer-events: none;
+}
+
+.coordinate-rank {
+  left: 3px;
+  top: 2px;
+}
+
+.coordinate-file {
+  right: 3px;
+  bottom: 2px;
+}
+
+.status {
+  margin-top: 12px;
+  padding: 12px;
+  background: #252932;
+  border-radius: 8px;
+  min-height: 42px;
+}
+
+.panel {
+  background: #222630;
+  border-radius: 12px;
+  padding: 17px;
+  margin-bottom: 15px;
+}
+
+.panel h2 {
+  font-size: 19px;
+  color: #e8c66a;
+  margin-bottom: 14px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.level-button.active {
+  background: #b58863;
+  color: #17191f;
+  font-weight: bold;
+}
+
+select {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  background: #343944;
+  color: white;
+  border: 1px solid #555;
+}
+
+.history {
+  max-height: 220px;
+  overflow-y: auto;
+  background: #171a21;
+  border-radius: 8px;
+  padding: 10px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.history button {
+  padding: 4px 7px;
+  margin: 2px;
+}
+
+.chat-messages {
+  height: 230px;
+  overflow-y: auto;
+  padding: 10px;
+  background: #171a21;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+.chat-message {
+  margin-bottom: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.chat-message strong {
+  color: #e8c66a;
+}
+
+.chat-input-row {
+  display: flex;
+  gap: 7px;
+}
+
+.chat-input-row input {
+  min-width: 0;
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #555;
+  border-radius: 8px;
+  background: #171a21;
+  color: white;
+}
+
+.analysis-box {
+  overflow-x: auto;
+}
+
+.analysis-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.analysis-table th,
+.analysis-table td {
+  padding: 9px 7px;
+  border-bottom: 1px solid #414653;
+  text-align: left;
+}
+
+.analysis-table th {
+  color: #e8c66a;
+}
+
+.good {
+  color: #75d99b;
+}
+
+.warning {
+  color: #f0c45b;
+}
+
+.bad {
+  color: #ff7777;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.stat {
+  padding: 10px;
+  background: #171a21;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  font-size: 20px;
+  color: #e8c66a;
+  margin-bottom: 4px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#startScreen {
+  max-width: 600px;
+  margin: 40px auto;
+}
+
+#startScreen .panel {
+  padding: 25px;
+}
+
+#startScreen h1 {
+  color: #e8c66a;
+  text-align: center;
+}
+
+.start-options {
+  display: grid;
+  gap: 15px;
+}
+
+.color-options {
+  display: flex;
+  gap: 10px;
+}
+
+.color-options button {
+  flex: 1;
+}
+
+.primary {
+  background: #b58863;
+  color: #17191f;
+  font-weight: bold;
+}
+
+.arrow-hint {
+  font-size: 12px;
+  color: #aaa;
+  margin-top: 8px;
+}
+
+@media (max-width: 800px) {
+  body {
+    padding: 10px;
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .board-area {
+    max-width: 620px;
+    margin: auto;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 </style>
 </head>
 
 <body>
 
-<div id="startScreen" style="position:fixed;inset:0;z-index:20;background:#262421;display:flex;align-items:center;justify-content:center;padding:20px">
-  <div style="width:min(100%,460px);background:#312e2b;padding:28px;border-radius:16px;text-align:center">
-    <h1>♟ ȘAH CU AI</h1>
-    <p>Alege limba în care vrei să fie afișată interfața și să vorbești cu Gemini.</p>
-    <label for="languageSelect" style="display:block;text-align:left;margin:18px 0 7px">Limba</label>
-    <select id="languageSelect" style="width:100%;padding:12px;border-radius:7px;background:#242220;color:white;border:1px solid #666;font-size:16px"></select>
-    <button id="startButton" style="width:100%;margin-top:14px;background:#81b64c;color:#17200e;font-weight:bold" onclick="startGame()">START</button>
-    <p class="small-note">Limba aleasă va fi folosită pentru interfață, chat și analiza partidei.</p>
-  </div>
-</div>
+<div class="container">
 
-<div class="container" id="gameContainer" style="display:none">
-  <aside class="sidebar">
-    <h2>♟ Joc de șah</h2>
-    <h3>Alege culoarea</h3>
-    <button id="whiteBtn" onclick="chooseColor('w')">♔ Joacă cu albele</button>
-    <button id="blackBtn" onclick="chooseColor('b')">♚ Joacă cu negrele</button>
-    <div id="playerInfo">Tu joci cu albele</div>
+  <div id="startScreen">
+    <div class="panel">
+      <h1>♟ ȘAH MAT</h1>
 
-    <h3>Dificultate AI</h3>
-    <button id="beginnerBtn" onclick="setDifficulty('beginner')">⚪ Începător</button>
-    <button id="easyBtn" onclick="setDifficulty('easy')">🟢 Ușor</button>
-    <button id="mediumBtn" class="active" onclick="setDifficulty('medium')">🟡 Mediu</button>
-    <button id="hardBtn" onclick="setDifficulty('hard')">🔴 Greu</button>
-    <button id="expertBtn" onclick="setDifficulty('expert')">🟣 Expert</button>
-    <button id="masterBtn" onclick="setDifficulty('master')">⚫ Maestru</button>
+      <div class="start-options">
 
-    <h3>Partidă</h3>
-    <button class="full" onclick="newGame()">↻ Partidă nouă</button>
-    <button class="full" onclick="clearArrows()">Șterge săgețile</button>
-    <p class="small-note full">Săgeți: ține apăsat click dreapta și trage între două pătrate.</p>
-  </aside>
+        <div>
+          <label for="languageSelect">Limba:</label>
+          <select id="languageSelect">
+            <option value="ro">Română</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+            <option value="de">Deutsch</option>
+            <option value="es">Español</option>
+            <option value="it">Italiano</option>
+          </select>
+        </div>
 
-  <main class="game">
-    <h1>♟ ȘAH</h1>
-    <div id="status">Rândul albului</div>
-    <div class="board-wrap" id="boardWrap">
-      <div class="board" id="board"></div>
-      <div class="coord-files" id="coordFiles" aria-hidden="true"></div>
-      <div class="coord-ranks" id="coordRanks" aria-hidden="true"></div>
-      <svg class="arrow-layer" id="arrowLayer" viewBox="0 0 8 8" preserveAspectRatio="none">
-        <defs>
-          <marker id="arrowHead" markerWidth=".6" markerHeight=".6" refX=".45" refY=".3" orient="auto">
-            <path d="M0,0 L0.6,0.3 L0,0.6 Z" fill="#22aaff"/>
-          </marker>
-        </defs>
-        <g id="arrowGroup"></g>
-      </svg>
-    </div>
-  </main>
+        <div>
+          <h3>Alege culoarea:</h3>
+          <div class="color-options">
+            <button onclick="chooseColor('w')">♔ Alb</button>
+            <button onclick="chooseColor('b')">♚ Negru</button>
+          </div>
+        </div>
 
-  <aside class="panel right-panel">
-    <h2>📜 Istoricul mutărilor</h2>
-    <div id="history" class="history"></div>
+        <div>
+          <h3>Alege dificultatea:</h3>
+          <div class="levels">
+            <button onclick="chooseDifficulty('beginner')">Începător</button>
+            <button onclick="chooseDifficulty('easy')">Ușor</button>
+            <button onclick="chooseDifficulty('medium')">Mediu</button>
+            <button onclick="chooseDifficulty('hard')">Greu</button>
+            <button onclick="chooseDifficulty('expert')">Expert</button>
+            <button onclick="chooseDifficulty('master')">Maestru</button>
+          </div>
+        </div>
 
-    <div class="nav-buttons">
-      <button onclick="goToPly(0)" title="Început">|◀</button>
-      <button onclick="previousMove()" title="Înapoi">◀</button>
-      <button onclick="nextMove()" title="Înainte">▶</button>
-    </div>
+        <button class="primary" onclick="startGame()">
+          Începe partida
+        </button>
 
-    <button style="width:100%;margin-top:7px" onclick="goToLatest()">Ultima poziție</button>
-    <p id="historyInfo" class="small-note">Selectează o mutare pentru a vedea poziția de atunci.</p>
-
-    <div id="finalAnalysisBox" style="display:none;margin-top:12px">
-      <button id="analyzeGameBtn" style="width:100%;background:#81b64c;color:#17200e;font-weight:bold" onclick="analyzeFinalGame()">📊 Analizează partida</button>
-      <div id="finalAnalysis" class="chat-messages" style="display:none;margin-top:8px"></div>
-    </div>
-
-    <div class="chat">
-      <h2>💬 Chat Gemini</h2>
-      <div id="chatMessages" class="chat-messages">
-        <p class="message"><strong>Gemini:</strong> Salut! Întreabă-mă despre poziție sau despre o mutare din istoric.</p>
       </div>
-      <textarea id="chatInput" placeholder="De ce a făcut AI-ul această mutare?"></textarea>
-      <button id="sendChat" onclick="sendChat()">Trimite întrebarea</button>
-      <p class="small-note">Gemini explică partida. Motorul propriu calculează mutările la nivelurile Mediu și Greu.</p>
     </div>
-  </aside>
+  </div>
+
+  <div id="gameScreen" class="hidden">
+
+    <div class="header">
+      <h1>♟ ȘAH MAT</h1>
+
+      <div class="controls">
+        <button onclick="newGame()">Partidă nouă</button>
+        <button onclick="undoMove()">Înapoi</button>
+        <button onclick="flipBoard()">Rotește tabla</button>
+      </div>
+    </div>
+
+    <div class="layout">
+
+      <div class="board-area">
+
+        <div id="board" class="board"></div>
+
+        <div id="status" class="status">
+          Partida este pregătită.
+        </div>
+
+        <div class="arrow-hint">
+          Poți selecta piesele pentru a muta. 
+        </div>
+
+      </div>
+
+      <div>
+
+        <div class="panel">
+          <h2>Setări partidă</h2>
+
+          <p id="difficultyLabel">Dificultate: Începător</p>
+          <p id="colorLabel">Culoare: Alb</p>
+
+          <div class="controls">
+            <button onclick="newGame()">Joc nou</button>
+            <button onclick="undoMove()">Anulează mutarea</button>
+            <button onclick="analyzeFinalGame()">Analizează partida</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Mutări</h2>
+          <div id="history" class="history">
+            Partida nu a început.
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Analiza partidei</h2>
+          <div id="analysisBox">
+            Joacă o partidă și apoi apasă „Analizează partida”.
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Chat cu AI</h2>
+
+          <div id="chatMessages" class="chat-messages">
+            <div class="chat-message">
+              <strong>AI:</strong>
+              Întreabă-mă despre șah, mutări sau poziția de pe tablă.
+            </div>
+          </div>
+
+          <div class="chat-input-row">
+            <input
+              id="chatInput"
+              type="text"
+              placeholder="Scrie o întrebare..."
+              onkeydown="if(event.key==='Enter') sendChat()"
+            >
+            <button onclick="sendChat()">Trimite</button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
 </div>
 
 <script>
-const game = new Chess();
+"use strict";
 
-const board = document.getElementById("board");
+/* =========================
+   CONFIGURARE
+========================= */
+
+const PIECE_IMAGES = {
+  w: {
+    k: "https://lichess1.org/assets/piece/cburnett/wK.svg",
+    q: "https://lichess1.org/assets/piece/cburnett/wQ.svg",
+    r: "https://lichess1.org/assets/piece/cburnett/wR.svg",
+    b: "https://lichess1.org/assets/piece/cburnett/wB.svg",
+    n: "https://lichess1.org/assets/piece/cburnett/wN.svg",
+    p: "https://lichess1.org/assets/piece/cburnett/wP.svg"
+  },
+  b: {
+    k: "https://lichess1.org/assets/piece/cburnett/bK.svg",
+    q: "https://lichess1.org/assets/piece/cburnett/bQ.svg",
+    r: "https://lichess1.org/assets/piece/cburnett/bR.svg",
+    b: "https://lichess1.org/assets/piece/cburnett/bB.svg",
+    n: "https://lichess1.org/assets/piece/cburnett/bN.svg",
+    p: "https://lichess1.org/assets/piece/cburnett/bP.svg"
+  }
+};
+
+const LEVEL_NAMES = {
+  beginner: "Începător",
+  easy: "Ușor",
+  medium: "Mediu",
+  hard: "Greu",
+  expert: "Expert",
+  master: "Maestru"
+};
+
+let game = new Chess();
+
+let difficulty = "beginner";
+let playerColor = "w";
+let aiColor = "b";
+
+let selected = null;
+let legalMoves = [];
+let flipped = false;
+let aiThinking = false;
+
+let gameId = 0;
+let viewPly = 0;
+
+let aiErrorMessage = "";
+let analysisRequested = false;
+
+let lastMove = null;
+
+/* =========================
+   ELEMENTE HTML
+========================= */
+
+const boardEl = document.getElementById("board");
 const statusEl = document.getElementById("status");
 const historyEl = document.getElementById("history");
-const historyInfo = document.getElementById("historyInfo");
-const arrowGroup = document.getElementById("arrowGroup");
+const analysisBox = document.getElementById("analysisBox");
 
-let playerColor="w";
-let aiColor="b";
-let difficulty="medium";
-let selected=null;
-let legalMoves=[];
-let aiThinking=false;
-let aiErrorMessage="";
-let gameId=0;
-let viewPly=0;
-let arrows=[];
-let arrowStart=null;
-let selectedLanguage="Romanian";
-let analysisRequested=false;
+const startScreen = document.getElementById("startScreen");
+const gameScreen = document.getElementById("gameScreen");
 
-// =====================================
-// LIMBI
-// =====================================
+const difficultyLabel = document.getElementById("difficultyLabel");
+const colorLabel = document.getElementById("colorLabel");
 
-const LANGUAGES = [
-["Afrikaans","Afrikaans"],["Albanian","Shqip"],["Amharic","አማርኛ"],["Arabic","العربية"],
-["Armenian","Հայերեն"],["Azerbaijani","Azərbaycan"],["Basque","Euskara"],["Belarusian","Беларуская"],
-["Bengali","বাংলা"],["Bosnian","Bosanski"],["Bulgarian","Български"],["Burmese","မြန်မာ"],
-["Catalan","Català"],["Chinese (Simplified)","简体中文"],["Chinese (Traditional)","繁體中文"],
-["Croatian","Hrvatski"],["Czech","Čeština"],["Danish","Dansk"],["Dutch","Nederlands"],
-["English","English"],["Estonian","Eesti"],["Filipino","Filipino"],["Finnish","Suomi"],
-["French","Français"],["Galician","Galego"],["Georgian","ქართული"],["German","Deutsch"],
-["Greek","Ελληνικά"],["Gujarati","ગુજરાતી"],["Haitian Creole","Kreyòl ayisyen"],["Hausa","Hausa"],
-["Hebrew","עברית"],["Hindi","हिन्दी"],["Hungarian","Magyar"],["Icelandic","Íslenska"],
-["Igbo","Igbo"],["Indonesian","Bahasa Indonesia"],["Irish","Gaeilge"],["Italian","Italiano"],
-["Japanese","日本語"],["Javanese","Basa Jawa"],["Kannada","ಕನ್ನಡ"],["Kazakh","Қазақша"],
-["Khmer","ខ្មែរ"],["Korean","한국어"],["Kurdish","Kurdî"],["Kyrgyz","Кыргызча"],
-["Lao","ລາວ"],["Latvian","Latviešu"],["Lithuanian","Lietuvių"],["Macedonian","Македонски"],
-["Malagasy","Malagasy"],["Malay","Bahasa Melayu"],["Malayalam","മലയാളം"],["Maltese","Malti"],
-["Maori","Māori"],["Marathi","मराठी"],["Mongolian","Монгол"],["Nepali","नेपाली"],
-["Norwegian","Norsk"],["Odia","ଓଡ଼ିଆ"],["Pashto","پښتو"],["Persian","فارسی"],
-["Polish","Polski"],["Portuguese","Português"],["Punjabi","ਪੰਜਾਬੀ"],["Romanian","Română"],
-["Russian","Русский"],["Serbian","Српски"],["Sinhala","සිංහල"],["Slovak","Slovenčina"],
-["Slovenian","Slovenščina"],["Somali","Soomaali"],["Spanish","Español"],["Sundanese","Basa Sunda"],
-["Swahili","Kiswahili"],["Swedish","Svenska"],["Tamil","தமிழ்"],["Telugu","తెలుగు"],
-["Thai","ไทย"],["Turkish","Türkçe"],["Ukrainian","Українська"],["Urdu","اردو"],
-["Uzbek","Oʻzbekcha"],["Vietnamese","Tiếng Việt"],["Welsh","Cymraeg"],["Yoruba","Yorùbá"],
-["Zulu","isiZulu"],["Luxembourgish","Lëtzebuergesch"],["Serbo-Croatian","Srpskohrvatski"],
-["Scottish Gaelic","Gàidhlig"],["Sindhi","سنڌي"],["Tajik","Тоҷикӣ"],["Turkmen","Türkmençe"],
-["Uyghur","ئۇيغۇرچە"],["Xhosa","isiXhosa"],["Yiddish","ייִדיש"],["Chichewa","Chichewa"],
-["Corsican","Corsu"],["Esperanto","Esperanto"],["Frisian","Frysk"],["Quechua","Runasimi"]
-];
+const chatMessages = document.getElementById("chatMessages");
+const chatInput = document.getElementById("chatInput");
 
-function initLanguageSelector(){
-  const select=document.getElementById("languageSelect");
+/* =========================
+   CONFIGURARE START
+========================= */
 
-  LANGUAGES.forEach(([english,native])=>{
-    const option=document.createElement("option");
-    option.value=english;
-    option.textContent=native+" — "+english;
-    if(english==="Romanian") option.selected=true;
-    select.appendChild(option);
+function chooseColor(color) {
+  playerColor = color;
+  aiColor = color === "w" ? "b" : "w";
+
+  document.querySelectorAll(".color-options button").forEach(button => {
+    button.classList.remove("active");
   });
 }
 
-// =====================================
-// TRADUCERE AUTOMATĂ A INTERFEȚEI
-// =====================================
+function chooseDifficulty(level) {
+  if (!LEVEL_NAMES[level]) return;
 
-const originalText=new WeakMap();
-const translatedText=new WeakMap();
-const pendingText=new Map();
-const originalAttributes=new WeakMap();
-const translatedAttributes=new WeakMap();
-let translationTimer=null;
-let translating=false;
+  difficulty = level;
 
-function shouldSkipTextNode(node){
-  const parent=node.parentElement;
-  if(!parent) return true;
-
-  if(parent.closest(
-    "script,style,svg,.board,.coord-files,.coord-ranks,"+
-    "#history,#chatMessages,#finalAnalysis,#languageSelect"
-  )) return true;
-
-  return !node.textContent.trim();
-}
-
-function queueTextNode(node){
-  if(shouldSkipTextNode(node)) return;
-
-  const current=node.textContent;
-  const lastTranslated=translatedText.get(node);
-
-  if(lastTranslated===current) return;
-
-  let original=originalText.get(node);
-
-  if(original===undefined || current!==lastTranslated){
-    original=current;
-    originalText.set(node,original);
-  }
-
-  if(!original.trim()) return;
-  pendingText.set(node,original);
-  scheduleTranslation();
-}
-
-function queueAttribute(element,attribute){
-  if(element.closest("#languageSelect")) return;
-
-  const current=element.getAttribute(attribute);
-  if(!current || !current.trim()) return;
-
-  let values=originalAttributes.get(element);
-  if(!values){
-    values={};
-    originalAttributes.set(element,values);
-  }
-
-  const translatedValues=translatedAttributes.get(element)||{};
-  if(translatedValues[attribute]===current) return;
-
-  if(values[attribute]===undefined || current!==translatedValues[attribute]){
-    values[attribute]=current;
-  }
-
-  pendingText.set(
-    {element,attribute},
-    values[attribute]
-  );
-
-  scheduleTranslation();
-}
-
-function scanForTranslation(root=document){
-  const walker=document.createTreeWalker(
-    root,
-    NodeFilter.SHOW_TEXT
-  );
-
-  let node;
-  while(node=walker.nextNode()){
-    queueTextNode(node);
-  }
-
-  const elements=[];
-  if(root.nodeType===1) elements.push(root);
-  if(root.querySelectorAll){
-    elements.push(...root.querySelectorAll("[placeholder],[title]"));
-  }
-
-  elements.forEach(element=>{
-    if(element.hasAttribute("placeholder")) queueAttribute(element,"placeholder");
-    if(element.hasAttribute("title")) queueAttribute(element,"title");
-  });
-}
-
-function scheduleTranslation(){
-  if(translationTimer) clearTimeout(translationTimer);
-  translationTimer=setTimeout(translatePending,250);
-}
-
-async function translatePending(){
-  if(translating || !pendingText.size) return;
-
-  translating=true;
-  translationTimer=null;
-
-  const entries=Array.from(pendingText.entries()).slice(0,100);
-  entries.forEach(([key])=>pendingText.delete(key));
-
-  const texts=entries.map(([,value])=>value);
-
-  try{
-    const response=await fetch("/api/translate",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        language:selectedLanguage,
-        texts
-      })
-    });
-
-    const data=await readApiResponse(response);
-
-    if(!Array.isArray(data.translations)){
-      throw new Error("Răspuns de traducere invalid.");
-    }
-
-    entries.forEach(([target,original],index)=>{
-      const translated=String(data.translations[index]??original);
-
-      if(target instanceof Node){
-        if(target.textContent===original){
-          target.textContent=translated;
-          translatedText.set(target,translated);
-        }
-      }else{
-        const {element,attribute}=target;
-
-        if(element.getAttribute(attribute)===original){
-          element.setAttribute(attribute,translated);
-
-          let values=translatedAttributes.get(element);
-          if(!values){
-            values={};
-            translatedAttributes.set(element,values);
-          }
-
-          values[attribute]=translated;
-        }
-      }
-    });
-  }catch(error){
-    console.error("Eroare traducere interfață:",error);
-  }finally{
-    translating=false;
-    if(pendingText.size) scheduleTranslation();
-  }
-}
-
-const translationObserver=new MutationObserver(records=>{
-  records.forEach(record=>{
-    if(record.type==="characterData"){
-      queueTextNode(record.target);
-    }
-
-    if(record.type==="childList"){
-      record.addedNodes.forEach(node=>{
-        if(node.nodeType===1 || node.nodeType===3){
-          scanForTranslation(node);
-        }
-      });
-    }
-
-    if(record.type==="attributes"){
-      queueAttribute(record.target,record.attributeName);
-    }
-  });
-});
-
-function setInterfaceLanguage(language){
-  selectedLanguage=language||"Romanian";
-
-  pendingText.clear();
-
-  // Revenim la textele originale înainte de o nouă traducere.
-  const walker=document.createTreeWalker(document,NodeFilter.SHOW_TEXT);
-  let node;
-
-  while(node=walker.nextNode()){
-    const original=originalText.get(node);
-    if(original!==undefined && translatedText.get(node)===node.textContent){
-      node.textContent=original;
-      translatedText.delete(node);
-    }
-  }
-
-  document.querySelectorAll("[placeholder],[title]").forEach(element=>{
-    const values=originalAttributes.get(element);
-    if(!values) return;
-
-    Object.keys(values).forEach(attribute=>{
-      const translatedValues=translatedAttributes.get(element)||{};
-      if(element.getAttribute(attribute)===translatedValues[attribute]){
-        element.setAttribute(attribute,values[attribute]);
-      }
-    });
+  document.querySelectorAll(".levels button").forEach(button => {
+    button.classList.remove("active");
   });
 
-  scanForTranslation(document);
+  const buttons = [...document.querySelectorAll(".levels button")];
+  const index = Object.keys(LEVEL_NAMES).indexOf(level);
+
+  if (buttons[index]) {
+    buttons[index].classList.add("active");
+  }
 }
 
-document.getElementById("languageSelect").addEventListener("change",event=>{
-  setInterfaceLanguage(event.target.value);
-});
+function startGame() {
+  startScreen.classList.add("hidden");
+  gameScreen.classList.remove("hidden");
 
-// =====================================
-// PORNIRE JOC
-// =====================================
+  difficultyLabel.textContent =
+    "Dificultate: " + LEVEL_NAMES[difficulty];
 
-function startGame(){
-  setInterfaceLanguage(
-    document.getElementById("languageSelect").value||"Romanian"
-  );
-
-  document.getElementById("startScreen").style.display="none";
-  document.getElementById("gameContainer").style.display="";
+  colorLabel.textContent =
+    "Culoare: " + (playerColor === "w" ? "Alb" : "Negru");
 
   newGame();
 }
 
-// =====================================
-// CERERI API
-// =====================================
+/* =========================
+   PARTIDĂ NOUĂ
+========================= */
 
-async function readApiResponse(response){
-  const text=await response.text();
-  let data;
+function newGame() {
+  gameId++;
 
-  try{
-    data=text?JSON.parse(text):{};
-  }catch{
-    throw new Error("Serverul a trimis un răspuns invalid. Verifică jurnalul serverului.");
+  game = new Chess();
+
+  selected = null;
+  legalMoves = [];
+
+  aiThinking = false;
+  aiErrorMessage = "";
+  analysisRequested = false;
+
+  lastMove = null;
+  viewPly = 0;
+
+  analysisBox.innerHTML =
+    "Joacă o partidă și apoi apasă „Analizează partida”.";
+
+  render();
+
+  if (game.turn() === aiColor) {
+    aiMove();
+  }
+}
+
+/* =========================
+   TABLA DE ȘAH
+========================= */
+
+function getSquareName(row, col) {
+  const files = "abcdefgh";
+
+  const file = flipped ? 7 - col : col;
+  const rank = flipped ? row + 1 : 8 - row;
+
+  return files[file] + rank;
+}
+
+function render() {
+  renderBoard();
+  renderHistory();
+  updateStatus();
+}
+
+function renderBoard() {
+  boardEl.innerHTML = "";
+
+  const board = game.board();
+
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+
+      const squareName = getSquareName(row, col);
+
+      const realRow = flipped ? 7 - row : row;
+      const realCol = flipped ? 7 - col : col;
+
+      const piece = board[realRow][realCol];
+
+      const square = document.createElement("div");
+
+      square.className =
+        "square " + ((row + col) % 2 === 0 ? "dark" : "light");
+
+      square.dataset.square = squareName;
+
+      if (selected === squareName) {
+        square.classList.add("selected");
+      }
+
+      if (
+        lastMove &&
+        (lastMove.from === squareName || lastMove.to === squareName)
+      ) {
+        square.classList.add("last-move");
+      }
+
+      const possibleMove = legalMoves.find(
+        move => move.to === squareName
+      );
+
+      if (possibleMove) {
+        square.classList.add("legal");
+
+        if (possibleMove.captured) {
+          square.classList.add("capture");
+        }
+      }
+
+      if (piece) {
+        const image = document.createElement("img");
+
+        image.className = "piece";
+        image.src = PIECE_IMAGES[piece.color][piece.type];
+        image.alt = piece.color + piece.type;
+        image.draggable = false;
+
+        square.appendChild(image);
+      }
+
+      if (col === 0) {
+        const rank = document.createElement("span");
+        rank.className = "coordinates coordinate-rank";
+        rank.textContent = squareName[1];
+        square.appendChild(rank);
+      }
+
+      if (row === 7) {
+        const file = document.createElement("span");
+        file.className = "coordinates coordinate-file";
+        file.textContent = squareName[0];
+        square.appendChild(file);
+      }
+
+      square.addEventListener("click", () => {
+        onSquareClick(squareName);
+      });
+
+      boardEl.appendChild(square);
+    }
+  }
+}
+
+/* =========================
+   SELECTARE ȘI MUTĂRI
+========================= */
+
+function onSquareClick(square) {
+  if (aiThinking || game.game_over()) return;
+  if (game.turn() !== playerColor) return;
+
+  const piece = game.get(square);
+
+  if (!selected) {
+    if (piece && piece.color === playerColor) {
+      selected = square;
+
+      legalMoves = game.moves({
+        square,
+        verbose: true
+      });
+
+      renderBoard();
+    }
+
+    return;
   }
 
-  if(!response.ok){
-    throw new Error(data.error||"A apărut o eroare pe server.");
+  if (piece && piece.color === playerColor) {
+    selected = square;
+
+    legalMoves = game.moves({
+      square,
+      verbose: true
+    });
+
+    renderBoard();
+    return;
+  }
+
+  const moveExists = legalMoves.some(
+    move => move.to === square
+  );
+
+  if (!moveExists) {
+    selected = null;
+    legalMoves = [];
+    renderBoard();
+    return;
+  }
+
+  let promotion;
+
+  const movingPiece = game.get(selected);
+
+  if (
+    movingPiece &&
+    movingPiece.type === "p" &&
+    (square[1] === "1" || square[1] === "8")
+  ) {
+    promotion = "q";
+  }
+
+  const move = game.move({
+    from: selected,
+    to: square,
+    promotion: promotion || "q"
+  });
+
+  selected = null;
+  legalMoves = [];
+
+  if (move) {
+    lastMove = {
+      from: move.from,
+      to: move.to
+    };
+
+    viewPly = game.history().length;
+
+    render();
+
+    if (!game.game_over()) {
+      setTimeout(aiMove, 250);
+    }
+  }
+}
+
+/* =========================
+   MUTAREA AI
+========================= */
+
+async function readApiResponse(response) {
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("Serverul a returnat un răspuns invalid.");
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      data.error || "Eroare de server: " + response.status
+    );
   }
 
   return data;
 }
 
-// =====================================
-// PIESE
-// =====================================
-
-function makePiece(piece){
-  const image=document.createElement("img");
-
-  image.className="piece";
-  image.src="https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/"+
-    piece.color+piece.type.toUpperCase()+".svg";
-
-  image.draggable=false;
-  image.alt=piece.color==="w"?"Piesă albă":"Piesă neagră";
-  return image;
-}
-
-// =====================================
-// ISTORIC
-// =====================================
-
-function getHistory(){return game.history()}
-
-function getDisplayGame(){
-  const moves=getHistory();
-  const temp=new Chess();
-
-  for(let i=0;i<viewPly&&i<moves.length;i++) temp.move(moves[i]);
-  return temp;
-}
-
-function goToPly(ply){
-  const total=game.history().length;
-  viewPly=Math.max(0,Math.min(total,ply));
-  selected=null;
-  legalMoves=[];
-  render();
-}
-
-function goToLatest(){goToPly(game.history().length)}
-function previousMove(){goToPly(viewPly-1)}
-function nextMove(){goToPly(viewPly+1)}
-
-function renderHistory(){
-  historyEl.innerHTML="";
-  const moves=getHistory();
-
-  if(!moves.length){
-    historyEl.textContent="Nu există mutări încă.";
-    historyInfo.textContent="Partida nu a început.";
+async function aiMove() {
+  if (game.game_over() || game.turn() !== aiColor || aiThinking) {
     return;
   }
 
-  for(let i=0;i<moves.length;i+=2){
-    const moveNumber=Math.floor(i/2)+1;
+  aiThinking = true;
+  aiErrorMessage = "";
 
-    const white=document.createElement("button");
-    white.textContent=moveNumber+". "+moves[i];
-    white.classList.toggle("current",viewPly===i+1);
-    white.onclick=()=>goToPly(i+1);
-    historyEl.appendChild(white);
+  selected = null;
+  legalMoves = [];
 
-    if(moves[i+1]){
-      const black=document.createElement("button");
-      black.textContent=moves[i+1];
-      black.classList.toggle("current",viewPly===i+2);
-      black.onclick=()=>goToPly(i+2);
-      historyEl.appendChild(black);
-    }
-  }
+  const currentGame = gameId;
 
-  historyInfo.textContent=viewPly===moves.length
-    ?"Afișezi poziția actuală."
-    :"Afișezi poziția după "+viewPly+" mutări.";
-}
-
-// =====================================
-// COORDONATE
-// =====================================
-
-function renderCoordinates(){
-  const files="abcdefgh";
-  const fileOrder=playerColor==="w"?files:[...files].reverse().join("");
-  const rankOrder=playerColor==="w"?"87654321":"12345678";
-
-  const fileBox=document.getElementById("coordFiles");
-  const rankBox=document.getElementById("coordRanks");
-
-  fileBox.innerHTML="";
-  rankBox.innerHTML="";
-
-  for(const letter of fileOrder){
-    const label=document.createElement("span");
-    label.textContent=letter;
-    fileBox.appendChild(label);
-  }
-
-  for(const number of rankOrder){
-    const label=document.createElement("span");
-    label.textContent=number;
-    rankBox.appendChild(label);
-  }
-}
-
-// =====================================
-// TABLĂ
-// =====================================
-
-function render(){
-  const shownGame=getDisplayGame();
-
-  board.innerHTML="";
-  renderCoordinates();
-
-  const files="abcdefgh";
-  const shownHistory=game.history({verbose:true});
-  const shownLast=viewPly>0?shownHistory[viewPly-1]:null;
-
-  for(let row=0;row<8;row++){
-    for(let col=0;col<8;col++){
-      let rank,file;
-
-      if(playerColor==="w"){
-        rank=8-row;
-        file=col;
-      }else{
-        rank=row+1;
-        file=7-col;
-      }
-
-      const name=files[file]+rank;
-      const piece=shownGame.get(name);
-      const square=document.createElement("div");
-
-      square.className="square "+((rank+file)%2===0?"dark":"light");
-      square.dataset.square=name;
-
-      if(viewPly===game.history().length&&selected===name){
-        square.classList.add("selected");
-      }
-
-      if(shownLast&&(shownLast.from===name||shownLast.to===name)){
-        square.classList.add("last");
-      }
-
-      if(viewPly===game.history().length){
-        const possible=legalMoves.find(m=>m.to===name);
-        if(possible) square.classList.add(piece?"capture":"move");
-      }
-
-      if(piece) square.appendChild(makePiece(piece));
-      square.addEventListener("click",()=>clickSquare(name));
-      square.addEventListener("pointerdown",startArrow);
-      board.appendChild(square);
-    }
-  }
-
-  renderHistory();
-  renderArrows();
-  updateStatus();
-}
-
-// =====================================
-// SĂGEȚI
-// =====================================
-
-function squareCoordinates(square){
-  const file=square.charCodeAt(0)-97;
-  const rank=Number(square[1]);
-
-  if(playerColor==="w") return {x:file+.5,y:8-rank+.5};
-  return {x:7-file+.5,y:rank-1+.5};
-}
-
-function renderArrows(){
-  arrowGroup.innerHTML="";
-
-  for(const arrow of arrows){
-    const a=squareCoordinates(arrow.from);
-    const b=squareCoordinates(arrow.to);
-
-    const line=document.createElementNS("http://www.w3.org/2000/svg","line");
-    line.setAttribute("x1",a.x);
-    line.setAttribute("y1",a.y);
-    line.setAttribute("x2",b.x);
-    line.setAttribute("y2",b.y);
-    line.setAttribute("class","arrow-line");
-    arrowGroup.appendChild(line);
-  }
-}
-
-function startArrow(event){
-  if(event.button!==2) return;
-  event.preventDefault();
-  arrowStart=event.currentTarget.dataset.square;
-}
-
-document.addEventListener("pointerup",event=>{
-  if(!arrowStart) return;
-
-  const target=document.elementFromPoint(event.clientX,event.clientY);
-  const squareEl=target&&target.closest(".square");
-  const end=squareEl&&squareEl.dataset.square;
-
-  if(end&&end!==arrowStart){
-    const existing=arrows.findIndex(a=>a.from===arrowStart&&a.to===end);
-
-    if(existing>=0) arrows.splice(existing,1);
-    else arrows.push({from:arrowStart,to:end});
-
-    renderArrows();
-  }
-
-  arrowStart=null;
-});
-
-document.addEventListener("contextmenu",event=>{
-  if(event.target.closest(".board-wrap")) event.preventDefault();
-});
-
-function clearArrows(){
-  arrows=[];
-  renderArrows();
-}
-
-// =====================================
-// CULOARE ȘI DIFICULTATE
-// =====================================
-
-function chooseColor(color){
-  playerColor=color;
-  aiColor=color==="w"?"b":"w";
-
-  document.getElementById("whiteBtn").classList.toggle("active",color==="w");
-  document.getElementById("blackBtn").classList.toggle("active",color==="b");
-
-  document.getElementById("playerInfo").textContent=
-    color==="w"?"Tu joci cu albele":"Tu joci cu negrele";
-
-  newGame();
-}
-
-function setDifficulty(level){
-  const allowed=["beginner","easy","medium","hard","expert","master"];
-  if(!allowed.includes(level)) return;
-  difficulty=level;
-  allowed.forEach(name=>{
-    const button=document.getElementById(name+"Btn");
-    if(button) button.classList.toggle("active",name===level);
-  });
-}
-
-// =====================================
-// MUTAREA JUCĂTORULUI
-// =====================================
-
-function clickSquare(square){
-  if(viewPly!==game.history().length) return;
-  if(game.game_over()||aiThinking||game.turn()!==playerColor) return;
-
-  const piece=game.get(square);
-
-  if(selected){
-    const move=legalMoves.find(m=>m.to===square);
-
-    if(move){
-      const result=game.move({from:selected,to:square,promotion:"q"});
-
-      if(result){
-        selected=null;
-        legalMoves=[];
-        viewPly=game.history().length;
-        render();
-
-        if(!game.game_over()) aiMove();
-        return;
-      }
-    }
-  }
-
-  if(piece&&piece.color===playerColor){
-    selected=square;
-    legalMoves=game.moves({square,verbose:true});
-  }else{
-    selected=null;
-    legalMoves=[];
-  }
+  statusEl.textContent = "🤖 AI-ul gândește...";
 
   render();
-}
 
-// =====================================
-// MUTAREA AI
-// =====================================
-
-async function aiMove(){
-  if(game.game_over()||game.turn()!==aiColor||aiThinking) return;
-
-  aiThinking=true;
-  aiErrorMessage="";
-  selected=null;
-  legalMoves=[];
-
-  statusEl.textContent="🤖 AI-ul gândește...";
-  render();
-
-  const currentGame=gameId;
-
-  try{
-    let move;
-
-    const response=await fetch("/api/move",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        fen:game.fen(),
-        difficulty:difficulty
+  try {
+    const response = await fetch("/api/move", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        fen: game.fen(),
+        difficulty
       })
     });
 
-    const data=await readApiResponse(response);
-    const answer=data.move??data.bestmove??data.uci;
+    const data = await readApiResponse(response);
 
-    if(typeof answer==="string"&&answer.length>=4){
-      move={
-        from:answer.slice(0,2),
-        to:answer.slice(2,4),
-        promotion:answer[4]||"q"
+    const answer = data.move ?? data.bestmove ?? data.uci;
+
+    let move;
+
+    if (typeof answer === "string" && answer.length >= 4) {
+      move = {
+        from: answer.slice(0, 2),
+        to: answer.slice(2, 4)
       };
-    }else if(answer&&typeof answer==="object"){
-      const answer = data.move ?? data.bestmove ?? data.uci;
 
-if (typeof answer === "string" && answer.length >= 4) {
-  move = {
-    from: answer.slice(0, 2),
-    to: answer.slice(2, 4)
-  };
+      if (answer.length >= 5) {
+        move.promotion = answer[4];
+      }
 
-  // Adăugăm promovarea doar dacă serverul a trimis-o.
-  if (answer.length >= 5) {
-    move.promotion = answer[4];
-  }
+    } else if (
+      answer &&
+      typeof answer === "object" &&
+      answer.from &&
+      answer.to
+    ) {
+      move = {
+        from: answer.from,
+        to: answer.to
+      };
 
-} else if (answer && typeof answer === "object") {
-  move = {
-    from: answer.from,
-    to: answer.to
-  };
+      if (answer.promotion) {
+        move.promotion = answer.promotion;
+      }
 
-  if (answer.promotion) {
-    move.promotion = answer.promotion;
-  }
-
-} else {
-  throw new Error("Motorul nu a returnat o mutare validă.");
-}
-
-if (currentGame !== gameId) return;
-
-const result = game.move(move);
-
-if (!result) {
-  throw new Error("Mutarea AI nu este legală.");
-}
-
-aiErrorMessage = "";
-viewPly = game.history().length;
-    }else{
+    } else {
       throw new Error("Motorul nu a returnat o mutare validă.");
     }
 
-    if(currentGame!==gameId) return;
+    if (currentGame !== gameId) return;
 
-    const result=game.move({
-      from:move.from,
-      to:move.to,
-      promotion:move.promotion||"q"
-    });
+    const played = game.move(move);
 
-    if(!result) throw new Error("Mutarea AI nu este legală.");
-    aiErrorMessage="";
-    viewPly=game.history().length;
-  }catch(error){
-    console.error("EROARE AI:",error);
-    aiErrorMessage=error.message||"Eroare necunoscută la motor.";
-    addChatMessage("Eroare AI",aiErrorMessage);
-  }finally{
-    if(currentGame===gameId){
-      aiThinking=false;
+    if (!played) {
+      throw new Error("Mutarea AI nu este legală.");
+    }
+
+    lastMove = {
+      from: played.from,
+      to: played.to
+    };
+
+    aiErrorMessage = "";
+    viewPly = game.history().length;
+
+  } catch (error) {
+    console.error("EROARE AI:", error);
+
+    aiErrorMessage =
+      error.message || "Eroare necunoscută la motor.";
+
+    addChatMessage("Eroare AI", aiErrorMessage);
+
+  } finally {
+    if (currentGame === gameId) {
+      aiThinking = false;
       render();
     }
   }
 }
 
-// =====================================
-// STATUS
-// =====================================
+/* =========================
+   STATUS PARTIDĂ
+========================= */
 
-function updateStatus(){
-  if(aiErrorMessage){
-    statusEl.textContent="⚠️ AI: "+aiErrorMessage;
+function updateStatus() {
+  if (aiErrorMessage) {
+    statusEl.textContent = "⚠️ " + aiErrorMessage;
     return;
   }
 
-  if(viewPly!==game.history().length){
-    statusEl.textContent="Vizualizezi o poziție anterioară";
+  if (game.in_checkmate()) {
+    statusEl.textContent =
+      "♚ ȘAH MAT! " +
+      (game.turn() === "w" ? "Negrul" : "Albul") +
+      " a câștigat.";
+
     return;
   }
 
-  if(game.in_checkmate()){
-    document.getElementById("finalAnalysisBox").style.display="block";
-    statusEl.textContent=game.turn()===playerColor
-      ?"ȘAH MAT! AI-ul a câștigat!"
-      :"ȘAH MAT! AI-ul a pierdut!";
-  }else if(game.in_draw()){
-    document.getElementById("finalAnalysisBox").style.display="block";
-    statusEl.textContent="Remiză!";
-  }else if(aiThinking){
-    document.getElementById("finalAnalysisBox").style.display="none";
-    statusEl.textContent="🤖 AI-ul gândește...";
-  }else{
-    document.getElementById("finalAnalysisBox").style.display="none";
-    statusEl.textContent=game.turn()===playerColor
-      ?"Rândul tău"
-      :"Rândul AI-ului"+(game.in_check()?" — ȘAH!":"");
+  if (game.in_draw()) {
+    statusEl.textContent = "Partidă remiză.";
+    return;
   }
-}
 
-// =====================================
-// CHAT GEMINI
-// =====================================
+  if (game.in_check()) {
+    statusEl.textContent =
+      "⚠️ ȘAH! " +
+      (game.turn() === "w" ? "Albul" : "Negrul") +
+      " trebuie să răspundă.";
 
-function addChatMessage(who,text,isUser=false){
-  const p=document.createElement("p");
-  p.className="message"+(isUser?" user":"");
-
-  const strong=document.createElement("strong");
-  strong.textContent=who+": ";
-
-  p.appendChild(strong);
-  p.appendChild(document.createTextNode(text));
-
-  const messages=document.getElementById("chatMessages");
-  messages.appendChild(p);
-  messages.scrollTop=messages.scrollHeight;
-}
-
-async function sendChat(){
-  const input=document.getElementById("chatInput");
-  const sendButton=document.getElementById("sendChat");
-  const question=input.value.trim();
-
-  if(!question) return;
-
-  input.value="";
-  sendButton.disabled=true;
-  addChatMessage("Tu",question,true);
-
-  const shownGame=getDisplayGame();
-  const moves=game.history().slice(0,viewPly);
-
-  try{
-    const response=await fetch("/api/gemini",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        fen:shownGame.fen(),
-        moves,
-        question,
-        language:selectedLanguage
-      })
-    });
-
-    const data=await readApiResponse(response);
-    addChatMessage("Gemini",data.answer||"Nu am primit un răspuns.");
-  }catch(error){
-    addChatMessage("Eroare",error.message);
-  }finally{
-    sendButton.disabled=false;
+    return;
   }
-}
 
-document.getElementById("chatInput").addEventListener("keydown",event=>{
-  if(event.key==="Enter"&&!event.shiftKey){
-    event.preventDefault();
-    sendChat();
+  if (aiThinking) {
+    statusEl.textContent = "🤖 AI-ul gândește...";
+    return;
   }
-});
 
-// =====================================
-// ANALIZA PARTIDEI
-// =====================================
-
-function addAnalysisText(parent,text){
-  const element=document.createElement("div");
-  element.className="analysis-explanation";
-  element.textContent=text;
-  parent.appendChild(element);
+  statusEl.textContent =
+    game.turn() === playerColor
+      ? "Este rândul tău."
+      : "Este rândul AI-ului.";
 }
 
-function gradeClass(classification){
-  if(classification==="Excelentă"||classification==="Bună") return "good";
-  if(classification==="Inexactitate") return "warning";
-  return "bad";
-}
+/* =========================
+   ISTORIC
+========================= */
 
-function renderAnalysis(data){
-  const output=document.getElementById("finalAnalysis");
-  output.innerHTML="";
+function renderHistory() {
+  const history = game.history();
 
-  const summary=data.summary||{};
-  const moves=Array.isArray(data.moveAnalysis)?data.moveAnalysis:[];
+  if (!history.length) {
+    historyEl.textContent = "Nicio mutare încă.";
+    return;
+  }
 
-  const heading=document.createElement("h3");
-  heading.textContent="Rezumatul partidei";
-  output.appendChild(heading);
+  const rows = [];
 
-  const stats=document.createElement("div");
-  stats.className="analysis-summary";
+  for (let i = 0; i < history.length; i += 2) {
+    const number = Math.floor(i / 2) + 1;
 
-  const statItems=[
-    ["Mutări analizate",summary.total??moves.length],
-    ["Excelente",summary.excellent??0],
-    ["Bune",summary.good??0],
-    ["Inexactități",summary.inaccuracies??0],
-    ["Greșeli",summary.mistakes??0],
-    ["Greșeli grave",summary.blunders??0]
-  ];
+    const white = history[i] || "";
+    const black = history[i + 1] || "";
 
-  statItems.forEach(([label,value])=>{
-    const item=document.createElement("div");
-    item.className="analysis-stat";
-
-    const strong=document.createElement("strong");
-    strong.textContent=value;
-
-    const span=document.createElement("span");
-    span.textContent=label;
-
-    item.appendChild(strong);
-    item.appendChild(span);
-    stats.appendChild(item);
-  });
-
-  output.appendChild(stats);
-
-  const tableHeading=document.createElement("h3");
-  tableHeading.textContent="Analiza fiecărei mutări";
-  output.appendChild(tableHeading);
-
-  const wrapper=document.createElement("div");
-  wrapper.className="analysis-table-wrap";
-
-  const table=document.createElement("table");
-  table.className="analysis-table";
-
-  const thead=document.createElement("thead");
-  const headerRow=document.createElement("tr");
-
-  ["Mutare","Jucător","Calificativ","Recomandare","Diferență"].forEach(label=>{
-    const th=document.createElement("th");
-    th.textContent=label;
-    headerRow.appendChild(th);
-  });
-
-  thead.appendChild(headerRow);
-  table.appendChild(thead);
-
-  const tbody=document.createElement("tbody");
-
-  moves.forEach(move=>{
-    const row=document.createElement("tr");
-
-    const values=[
-      move.number+(move.color==="Alb"?".":"...")+" "+move.played,
-      move.color,
-      move.classification,
-      move.bestMove||"—",
-      move.loss+" cp"
-    ];
-
-    values.forEach((value,index)=>{
-      const td=document.createElement("td");
-
-      if(index===2){
-        const badge=document.createElement("span");
-        badge.className="grade "+gradeClass(move.classification);
-        badge.textContent=value;
-        td.appendChild(badge);
-      }else{
-        td.textContent=value;
-      }
-
-      row.appendChild(td);
-    });
-
-    tbody.appendChild(row);
-  });
-
-  table.appendChild(tbody);
-  wrapper.appendChild(table);
-  output.appendChild(wrapper);
-
-  const explanationHeading=document.createElement("h3");
-  explanationHeading.textContent="Explicația Gemini";
-  output.appendChild(explanationHeading);
-
-  if(data.explanation){
-    addAnalysisText(output,data.explanation);
-  }else{
-    addAnalysisText(
-      output,
-      "Gemini nu a generat o explicație. Datele tehnice ale motorului sunt afișate mai sus."
+    rows.push(
+      number + ". " + white + " " + black
     );
   }
 
-  const note=document.createElement("p");
-  note.className="small-note";
-  note.textContent="Evaluările sunt aproximative și provin din motorul propriu, nu din Stockfish.";
-  output.appendChild(note);
-
-  scanForTranslation(output);
+  historyEl.textContent = rows.join("\n");
+  historyEl.style.whiteSpace = "pre-wrap";
 }
 
-// =====================================
-// ANALIZA FINALĂ
-// =====================================
+function undoMove() {
+  if (aiThinking) return;
 
-async function analyzeFinalGame(){
-  if(!game.game_over()||analysisRequested) return;
-
-  const button=document.getElementById("analyzeGameBtn");
-  const output=document.getElementById("finalAnalysis");
-
-  analysisRequested=true;
-  button.disabled=true;
-  button.textContent="Se analizează...";
-
-  output.style.display="block";
-  output.textContent="Motorul analizează mutările. Te rog să aștepți...";
-
-  try{
-    const response=await fetch("/api/analyze",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        pgn:game.pgn(),
-        moves:game.history(),
-        result:game.in_checkmate()
-          ?(game.turn()==="w"
-            ?"Negrul a câștigat prin șah mat"
-            :"Albul a câștigat prin șah mat")
-          :"Remiză",
-        language:selectedLanguage
-      })
-    });
-
-    const data=await readApiResponse(response);
-    renderAnalysis(data);
-  }catch(error){
-    output.textContent="Eroare: "+error.message;
-    analysisRequested=false;
-    button.disabled=false;
-  }finally{
-    button.textContent="📊 Analizează partida";
-    scanForTranslation(button);
-  }
-}
-
-// =====================================
-// PARTIDĂ NOUĂ
-// =====================================
-
-function newGame(){
   gameId++;
-  game.reset();
 
-  selected=null;
-  legalMoves=[];
-  aiThinking=false;
-  aiErrorMessage="";
-  viewPly=0;
-  arrows=[];
-  analysisRequested=false;
+  game.undo();
 
-  document.getElementById("finalAnalysis").style.display="none";
-  document.getElementById("finalAnalysis").innerHTML="";
+  if (game.turn() !== playerColor && game.history().length) {
+    game.undo();
+  }
 
-  document.getElementById("analyzeGameBtn").disabled=false;
-  document.getElementById("analyzeGameBtn").textContent="📊 Analizează partida";
+  selected = null;
+  legalMoves = [];
+  aiThinking = false;
 
-  document.getElementById("finalAnalysisBox").style.display="none";
+  const history = game.history();
 
-  document.getElementById("chatMessages").innerHTML=
-    '<p class="message"><strong>Gemini:</strong> Partidă nouă! Întreabă-mă orice despre șah.</p>';
+  const verboseHistory = game.history({
+    verbose: true
+  });
+
+  const last = verboseHistory[verboseHistory.length - 1];
+
+  lastMove = last
+    ? { from: last.from, to: last.to }
+    : null;
+
+  viewPly = history.length;
+
+  aiErrorMessage = "";
 
   render();
 
-  if(playerColor==="b") aiMove();
+  if (game.turn() === aiColor && !game.game_over()) {
+    aiMove();
+  }
 }
 
-// =====================================
-// PORNIRE
-// =====================================
+/* =========================
+   ROTIRE TABLĂ
+========================= */
 
-initLanguageSelector();
+function flipBoard() {
+  flipped = !flipped;
+  renderBoard();
+}
 
-document.getElementById("whiteBtn").classList.add("active");
-document.getElementById("gameContainer").style.display="none";
-document.getElementById("startScreen").style.display="flex";
+/* =========================
+   CHAT
+========================= */
 
-// Activăm observatorul după ce pagina este pregătită.
-translationObserver.observe(document.body,{
-  subtree:true,
-  childList:true,
-  characterData:true,
-  attributes:true,
-  attributeFilter:["placeholder","title"]
-});
+function addChatMessage(sender, message) {
+  const div = document.createElement("div");
+
+  div.className = "chat-message";
+
+  const strong = document.createElement("strong");
+  strong.textContent = sender + ": ";
+
+  const span = document.createElement("span");
+  span.textContent = message;
+
+  div.appendChild(strong);
+  div.appendChild(span);
+
+  chatMessages.appendChild(div);
+
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+async function sendChat() {
+  const question = chatInput.value.trim();
+
+  if (!question) return;
+
+  chatInput.value = "";
+
+  addChatMessage("Tu", question);
+
+  try {
+    const response = await fetch("/api/gemini", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: question,
+        fen: game.fen(),
+        pgn: game.pgn(),
+        difficulty,
+        language: document.getElementById("languageSelect").value
+      })
+    });
+
+    const data = await readApiResponse(response);
+
+    addChatMessage(
+      "AI",
+      data.response || data.answer || "Nu am primit un răspuns."
+    );
+
+  } catch (error) {
+    addChatMessage(
+      "Eroare",
+      error.message || "Nu am putut contacta serverul."
+    );
+  }
+}
+
+/* =========================
+   ANALIZA PARTIDEI
+========================= */
+
+function gradeClass(classification) {
+  const value = String(classification || "");
+
+  if (
+    value.includes("Brilliant") ||
+    value.includes("Great Move") ||
+    value.includes("Best Move") ||
+    value.includes("Cea mai bună") ||
+    value.includes("Excelent") ||
+    value.includes("Excellent") ||
+    value.includes("Bună") ||
+    value.includes("Good") ||
+    value.includes("Book")
+  ) {
+    return "good";
+  }
+
+  if (
+    value.includes("Inexact") ||
+    value.includes("Miss")
+  ) {
+    return "warning";
+  }
+
+  return "bad";
+}
+
+function renderAnalysis(data) {
+  const summary = data.summary || data.analysis?.summary || {};
+
+  const moves = data.moveAnalysis ||
+                data.analysis?.moves ||
+                [];
+
+  const stats = [
+    ["Mutări analizate", summary.total ?? moves.length],
+    ["Brilliant", summary.brilliant ?? 0],
+    ["Great Move", summary.great ?? 0],
+    ["Excellent", summary.excellent ?? 0],
+    ["Good", summary.good ?? 0],
+    ["Book", summary.book ?? 0],
+    ["Miss", summary.misses ?? summary.miss ?? 0],
+    ["Inexactități", summary.inaccuracies ?? 0],
+    ["Greșeli", summary.mistakes ?? 0],
+    ["Gafe", summary.blunders ?? 0]
+  ];
+
+  let html = '<div class="stats">';
+
+  for (const [label, value] of stats) {
+    html += `
+      <div class="stat">
+        <strong>${escapeHTML(String(value))}</strong>
+        <span>${escapeHTML(label)}</span>
+      </div>
+    `;
+  }
+
+  html += "</div>";
+
+  if (data.explanation || data.analysis?.explanation) {
+    html += `
+      <div class="panel">
+        <h3>Explicația AI</h3>
+        <p>${escapeHTML(
+          data.explanation || data.analysis.explanation
+        )}</p>
+      </div>
+    `;
+  }
+
+  if (moves.length) {
+    html += `
+      <table class="analysis-table">
+        <thead>
+          <tr>
+            <th>Mutare</th>
+            <th>Jucător</th>
+            <th>Clasificare</th>
+            <th>Mutare recomandată</th>
+            <th>Pierdere</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+
+    for (const move of moves) {
+      const classification = move.classification || "Neclasificat";
+
+      html += `
+        <tr>
+          <td>${escapeHTML(
+            String(move.number ?? "") +
+            (move.color === "Alb" ? ". " : "... ") +
+            String(move.played ?? "")
+          )}</td>
+
+          <td>${escapeHTML(String(move.color ?? ""))}</td>
+
+          <td class="${gradeClass(classification)}">
+            ${escapeHTML(classification)}
+          </td>
+
+          <td>${escapeHTML(String(move.bestMove || "—"))}</td>
+
+          <td>${escapeHTML(
+            String(move.loss ?? 0)
+          )} cp</td>
+        </tr>
+      `;
+    }
+
+    html += `
+        </tbody>
+      </table>
+    `;
+  } else {
+    html += "<p>Nu există mutări de afișat.</p>";
+  }
+
+  analysisBox.innerHTML = html;
+}
+
+function escapeHTML(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+async function analyzeFinalGame() {
+  if (!game.history().length) {
+    analysisBox.textContent =
+      "Joacă mai întâi câteva mutări.";
+    return;
+  }
+
+  if (analysisRequested) return;
+
+  analysisRequested = true;
+
+  analysisBox.textContent =
+    "⏳ Analizez partida. Poate dura puțin...";
+
+  try {
+    const response = await fetch("/api/analyze", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        pgn: game.pgn(),
+        moves: game.history(),
+        result: game.in_checkmate()
+          ? (game.turn() === "w" ? "0-1" : "1-0")
+          : game.in_draw()
+            ? "1/2-1/2"
+            : "*",
+        language: document.getElementById("languageSelect").value
+      })
+    });
+
+    const data = await readApiResponse(response);
+
+    renderAnalysis(data);
+
+  } catch (error) {
+    console.error("ANALYSIS ERROR:", error);
+
+    analysisBox.textContent =
+      "Nu am putut analiza partida: " + error.message;
+
+  } finally {
+    analysisRequested = false;
+  }
+}
+
+/* =========================
+   INIȚIALIZARE
+========================= */
+
+render();
+
 </script>
+
 </body>
 </html>
