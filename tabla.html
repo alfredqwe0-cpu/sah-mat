@@ -406,15 +406,11 @@ select {
         </div>
 
         <div>
-          <h3>Alege dificultatea:</h3>
+          <h3>Mod de joc:</h3>
           <div class="levels">
-            <button onclick="chooseDifficulty('beginner')">Începător</button>
-            <button onclick="chooseDifficulty('easy')">Ușor</button>
-            <button onclick="chooseDifficulty('medium')">Mediu</button>
-            <button onclick="chooseDifficulty('hard')">Greu</button>
-            <button onclick="chooseDifficulty('expert')">Expert</button>
-            <button onclick="chooseDifficulty('master')">Maestru</button>
+            <button class="level-button active" type="button">♛ GOD MODE — INFINITE ELO</button>
           </div>
+          <p class="arrow-hint">Motor propriu, cu memorie de joc salvată pe server.</p>
         </div>
 
         <button class="primary" onclick="startGame()">
@@ -458,7 +454,7 @@ select {
         <div class="panel">
           <h2>Setări partidă</h2>
 
-          <p id="difficultyLabel">Dificultate: Începător</p>
+          <p id="difficultyLabel">Mod: GOD MODE</p>
           <p id="colorLabel">Culoare: Alb</p>
 
           <div class="controls">
@@ -483,24 +479,9 @@ select {
         </div>
 
         <div class="panel">
-          <h2>Chat cu AI</h2>
-
-          <div id="chatMessages" class="chat-messages">
-            <div class="chat-message">
-              <strong>AI:</strong>
-              Întreabă-mă despre șah, mutări sau poziția de pe tablă.
-            </div>
-          </div>
-
-          <div class="chat-input-row">
-            <input
-              id="chatInput"
-              type="text"
-              placeholder="Scrie o întrebare..."
-              onkeydown="if(event.key==='Enter') sendChat()"
-            >
-            <button onclick="sendChat()">Trimite</button>
-          </div>
+          <h2>Memoria GOD ENGINE</h2>
+          <p id="memoryStatus">Se încarcă memoria salvată...</p>
+          <button type="button" onclick="loadMemoryStats()">Actualizează memoria</button>
         </div>
 
       </div>
@@ -537,18 +518,11 @@ const PIECE_IMAGES = {
   }
 };
 
-const LEVEL_NAMES = {
-  beginner: "Începător",
-  easy: "Ușor",
-  medium: "Mediu",
-  hard: "Greu",
-  expert: "Expert",
-  master: "Maestru"
-};
+const LEVEL_NAMES = { god: "GOD MODE — INFINITE ELO" };
 
 let game = new Chess();
 
-let difficulty = "beginner";
+let difficulty = "god";
 let playerColor = "w";
 let aiColor = "b";
 
@@ -580,8 +554,8 @@ const gameScreen = document.getElementById("gameScreen");
 const difficultyLabel = document.getElementById("difficultyLabel");
 const colorLabel = document.getElementById("colorLabel");
 
-const chatMessages = document.getElementById("chatMessages");
-const chatInput = document.getElementById("chatInput");
+const memoryStatus = document.getElementById("memoryStatus");
+let learningSaved = false;
 
 /* =========================
    CONFIGURARE START
@@ -597,20 +571,7 @@ function chooseColor(color) {
 }
 
 function chooseDifficulty(level) {
-  if (!LEVEL_NAMES[level]) return;
-
-  difficulty = level;
-
-  document.querySelectorAll(".levels button").forEach(button => {
-    button.classList.remove("active");
-  });
-
-  const buttons = [...document.querySelectorAll(".levels button")];
-  const index = Object.keys(LEVEL_NAMES).indexOf(level);
-
-  if (buttons[index]) {
-    buttons[index].classList.add("active");
-  }
+  difficulty = "god";
 }
 
 function startGame() {
@@ -618,7 +579,7 @@ function startGame() {
   gameScreen.classList.remove("hidden");
 
   difficultyLabel.textContent =
-    "Dificultate: " + LEVEL_NAMES[difficulty];
+    "Mod: " + LEVEL_NAMES[difficulty];
 
   colorLabel.textContent =
     "Culoare: " + (playerColor === "w" ? "Alb" : "Negru");
@@ -632,6 +593,7 @@ function startGame() {
 
 function newGame() {
   gameId++;
+  learningSaved = false;
 
   game = new Chess();
 
@@ -832,7 +794,9 @@ function onSquareClick(square) {
 
     render();
 
-    if (!game.game_over()) {
+    if (game.game_over()) {
+      saveCompletedGame();
+    } else {
       setTimeout(aiMove, 250);
     }
   }
@@ -946,12 +910,13 @@ async function aiMove() {
     aiErrorMessage =
       error.message || "Eroare necunoscută la motor.";
 
-    addChatMessage("Eroare AI", aiErrorMessage);
+    statusEl.textContent = "Eroare GOD ENGINE: " + aiErrorMessage;
 
   } finally {
     if (currentGame === gameId) {
       aiThinking = false;
       render();
+      if (game.game_over()) saveCompletedGame();
     }
   }
 }
@@ -1077,70 +1042,50 @@ function flipBoard() {
 }
 
 /* =========================
-   CHAT
+   MEMORIE CLOUD
 ========================= */
 
-function addChatMessage(sender, message) {
-  const div = document.createElement("div");
-
-  div.className = "chat-message";
-
-  const strong = document.createElement("strong");
-  strong.textContent = sender + ": ";
-
-  const span = document.createElement("span");
-  span.textContent = message;
-
-  div.appendChild(strong);
-  div.appendChild(span);
-
-  chatMessages.appendChild(div);
-
-  chatMessages.scrollTop = chatMessages.scrollHeight;
+async function loadMemoryStats() {
+  if (!memoryStatus) return;
+  try {
+    const response = await fetch("/api/database");
+    const data = await readApiResponse(response);
+    memoryStatus.textContent =
+      "Poziții memorate: " + (data.positions ?? 0) +
+      " | Mutări memorate: " + (data.learnedMoves ?? 0) +
+      " | Partide înregistrate: " + (data.games ?? 0);
+  } catch (error) {
+    memoryStatus.textContent = "Memoria nu este disponibilă: " + error.message;
+  }
 }
 
-async function sendChat() {
-  const question = chatInput.value.trim();
+async function saveCompletedGame() {
+  if (learningSaved || !game.game_over()) return;
 
-  if (!question) return;
+  const result = game.in_checkmate()
+    ? (game.turn() === "w" ? "0-1" : "1-0")
+    : "1/2-1/2";
 
-  chatInput.value = "";
-
-  addChatMessage("Tu", question);
-
+  learningSaved = true;
   try {
-    const response = await fetch("/api/gemini", {
+    const response = await fetch("/api/learn", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        message: question,
-        fen: game.fen(),
-        pgn: game.pgn(),
-        difficulty,
-        language: document.getElementById("languageSelect").value
-      })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ moves: game.history(), result })
     });
-
     const data = await readApiResponse(response);
-
-    addChatMessage(
-      "AI",
-      data.response || data.answer || "Nu am primit un răspuns."
-    );
-
+    if (memoryStatus) memoryStatus.textContent = data.message || "Partida a fost salvată.";
+    await loadMemoryStats();
   } catch (error) {
-    addChatMessage(
-      "Eroare",
-      error.message || "Nu am putut contacta serverul."
-    );
+    learningSaved = false;
+    console.error("Nu am putut salva partida:", error);
   }
 }
 
 /* =========================
    ANALIZA PARTIDEI
 ========================= */
+
 
 function gradeClass(classification) {
   const value = String(classification || "");
@@ -1326,6 +1271,7 @@ async function analyzeFinalGame() {
 ========================= */
 
 render();
+loadMemoryStats();
 
 </script>
 
