@@ -125,6 +125,10 @@ function shouldStop() {
   return false;
 }
 
+// =====================================
+// EVALUARE POZIȚIE
+// =====================================
+
 function evaluate(game) {
   if (game.isCheckmate()) {
     return game.turn() === "w" ? -100000 : 100000;
@@ -176,6 +180,10 @@ function evaluate(game) {
   return score;
 }
 
+// =====================================
+// ORDINEA MUTĂRILOR
+// =====================================
+
 function movePriority(move) {
   let score = 0;
 
@@ -206,6 +214,11 @@ function orderedMoves(game, moves) {
   });
 }
 
+// =====================================
+// CĂUTARE TACTICĂ
+// Include capturi, promovări și șahuri.
+// =====================================
+
 function quiescence(game, alpha, beta, ply) {
   nodes++;
 
@@ -213,17 +226,27 @@ function quiescence(game, alpha, beta, ply) {
     return evaluate(game);
   }
 
-  if (ply >= 8) {
-    return evaluate(game);
-  }
-
   if (game.isCheckmate()) {
-    return game.turn() === "w" ? -100000 : 100000;
+    return game.turn() === "w"
+      ? -100000 + ply
+      : 100000 - ply;
   }
 
   if (game.isDraw()) return 0;
 
   const inCheck = game.isCheck();
+
+  // Limită pentru căutarea tactică.
+  // Dacă suntem în șah, trebuie totuși să analizăm
+  // mutările legale de apărare.
+  if (ply >= 12) {
+    return evaluate(game);
+  }
+
+  if (ply >= 10 && !inCheck) {
+    return evaluate(game);
+  }
+
   const standPat = evaluate(game);
 
   if (!inCheck) {
@@ -240,7 +263,15 @@ function quiescence(game, alpha, beta, ply) {
 
   if (!inCheck) {
     moves = moves.filter(move =>
-      move.captured || move.promotion
+      move.captured ||
+      move.promotion ||
+      (
+        move.san &&
+        (
+          move.san.includes("+") ||
+          move.san.includes("#")
+        )
+      )
     );
   }
 
@@ -279,6 +310,10 @@ function quiescence(game, alpha, beta, ply) {
 
   return game.turn() === "w" ? alpha : beta;
 }
+
+// =====================================
+// ALPHA-BETA
+// =====================================
 
 function search(game, depth, alpha, beta, ply) {
   nodes++;
@@ -389,8 +424,13 @@ function search(game, depth, alpha, beta, ply) {
   return bestScore;
 }
 
+// =====================================
+// PORNIRE CĂUTARE
+// =====================================
+
 function run() {
   const game = new Chess(workerData.fen);
+
   const rootMoves = orderedMoves(
     game,
     game.moves({ verbose: true })
@@ -417,6 +457,7 @@ function run() {
     if (shouldStop()) break;
 
     let iterationBestMove = null;
+
     let iterationBestScore =
       game.turn() === "w" ? -Infinity : Infinity;
 
@@ -459,6 +500,7 @@ function run() {
       }
     }
 
+    // Păstrăm doar adâncimile terminate complet.
     if (iterationBestMove && !stopped) {
       bestMove = iterationBestMove;
       bestScore = iterationBestScore;
@@ -936,7 +978,6 @@ function analyzeGameMoves(pgn) {
 
     const isOnlyMove = closeMoves.length === 1;
 
-    // Folosim poziția de DINAINTEA mutării.
     const isSacrifice = detectSacrifice(
       new Chess(beforeFen),
       actualMove
