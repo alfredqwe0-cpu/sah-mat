@@ -8,7 +8,6 @@ const fs = require("fs");
 const Database = require("better-sqlite3");
 const { Chess } = require("chess.js");
 const { Worker } = require("worker_threads");
-const { GoogleGenAI } = require("@google/genai");
 
 // =====================================
 // SERVER
@@ -20,39 +19,11 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: "2mb" }));
 
 // =====================================
-// GEMINI
-// =====================================
-
-const ai = process.env.GEMINI_API_KEY
-  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
-  : null;
-
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-
-async function askGemini(prompt) {
-  if (!ai) {
-    throw new Error("Cheia GEMINI_API_KEY nu este configurată.");
-  }
-
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: prompt
-  });
-
-  return response.text || "";
-}
-
-// =====================================
 // NIVELURI MOTOR
 // =====================================
 
 const ENGINE_SETTINGS = {
-  beginner: { timeMs: 150, maxNodes: 12000, maxDepth: 3 },
-  easy:     { timeMs: 300, maxNodes: 30000, maxDepth: 4 },
-  medium:   { timeMs: 650, maxNodes: 70000, maxDepth: 5 },
-  hard:     { timeMs: 1200, maxNodes: 150000, maxDepth: 7 },
-  expert:   { timeMs: 2200, maxNodes: 300000, maxDepth: 9 },
-  master:   { timeMs: 3500, maxNodes: 500000, maxDepth: 10 }
+  god: { timeMs: 10000, maxNodes: 1500000, maxDepth: 10 }
 };
 
 // =====================================
@@ -337,6 +308,19 @@ function run() {
   const game = new Chess(workerData.fen);
 
   const rootMoves = orderedMoves(game.moves({ verbose: true }));
+  const remembered = new Map(
+    (workerData.memoryMoves || []).map(item => [item.move, item])
+  );
+  rootMoves.sort((a, b) => {
+    const memoryBonus = move => {
+      const item = remembered.get(move.from + move.to + (move.promotion || ""));
+      if (!item) return 0;
+      const rate = item.visits ? item.wins / item.visits : 0;
+      return Math.min(250, Math.log2(item.visits + 1) * 20 + rate * 60);
+    };
+    return (movePriority(b) + memoryBonus(b)) -
+           (movePriority(a) + memoryBonus(a));
+  });
 
   if (!rootMoves.length) {
     parentPort.postMessage({ done: true, result: null, nodes });
@@ -418,7 +402,7 @@ try {
 // PORNIRE MOTOR WORKER
 // =====================================
 
-function analyzeBestMove(fen, difficulty) {
+function analyzeBestMove(fen, difficulty, memoryMoves = []) {
   const settings = ENGINE_SETTINGS[difficulty] || ENGINE_SETTINGS.medium;
 
   return new Promise((resolve, reject) => {
@@ -426,7 +410,7 @@ function analyzeBestMove(fen, difficulty) {
 
     const worker = new Worker(WORKER_CODE, {
       eval: true,
-      workerData: { fen, settings }
+      workerData: { fen, settings, memoryMoves }
     });
 
     const timeout = setTimeout(() => {
@@ -517,7 +501,7 @@ function parseUci(uci) {
 // BAZĂ DE DATE SQLITE
 // =====================================
 
-const dataFolder = path.join(__dirname, "data");
+// Pe Render setează DATA_DIR=/var/data și atașează un Persistent Disk la /var/data.\nconst dataFolder = process.env.DATA_DIR || path.join(__dirname, "data");
 
 if (!fs.existsSync(dataFolder)) {
   fs.mkdirSync(dataFolder, { recursive: true });
@@ -545,6 +529,13 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS moves_fen_index ON moves(fen);
+
+  CREATE TABLE IF NOT EXISTS learned_games (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    result TEXT NOT NULL,
+    move_count INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 const savePosition = db.prepare(`
@@ -567,6 +558,26 @@ const saveMove = db.prepare(`
 
 const getDatabaseStats = db.prepare(`
   SELECT COUNT(*) AS total FROM positions
+`);
+
+const getMemoryMoves = db.prepare(`
+  SELECT move, visits, wins, draws, losses
+  FROM moves
+  WHERE fen = ?
+  ORDER BY wins DESC, visits DESC
+  LIMIT 80
+`);
+
+const getLearnedMoveCount = db.prepare(`
+  SELECT COUNT(*) AS total FROM moves
+`);
+
+const getLearnedGameCount = db.prepare(`
+  SELECT COUNT(*) AS total FROM learned_games
+`);
+
+const saveLearnedGame = db.prepare(`
+  INSERT INTO learned_games (result, move_count) VALUES (?, ?)
 `);
 
 // =====================================
@@ -812,94 +823,6 @@ function analyzeGameMoves(pgn) {
 }
 
 // =====================================
-// TRADUCERI
-// =====================================
-
-const translationCache = new Map();
-
-app.post("/api/translate", async (req, res) => {
-  try {
-    if (!ai) {
-      return res.status(503).json({
-        error: "Cheia GEMINI_API_KEY nu este configurată."
-      });
-    }
-
-    const language = String(req.body.language || "Romanian").slice(0, 40);
-
-    const texts = Array.isArray(req.body.texts)
-      ? req.body.texts.slice(0, 100).map(x => String(x).slice(0, 500))
-      : [];
-
-    if (!texts.length) return res.json({ translations: [] });
-
-    const translations = new Array(texts.length);
-    const missing = [];
-    const indexes = [];
-
-    texts.forEach((value, index) => {
-      const key = language + "|" + value;
-
-      if (translationCache.has(key)) {
-        translations[index] = translationCache.get(key);
-      } else {
-        missing.push(value);
-        indexes.push(index);
-      }
-    });
-
-    if (missing.length) {
-      const prompt = `
-Translate these interface texts into ${language}.
-Return ONLY a valid JSON array of strings.
-Return exactly ${missing.length} strings.
-Preserve chess notation, numbers and emojis.
-
-Texts:
-${JSON.stringify(missing)}
-`;
-
-      const answer = await askGemini(prompt);
-
-      const cleaned = answer
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/i, "")
-        .replace(/\s*```$/, "")
-        .trim();
-
-      const parsed = JSON.parse(cleaned);
-
-      if (!Array.isArray(parsed) || parsed.length !== missing.length) {
-        throw new Error("Traduceri invalide de la Gemini.");
-      }
-
-      indexes.forEach((originalIndex, i) => {
-        const translated = String(parsed[i] ?? texts[originalIndex]);
-        translations[originalIndex] = translated;
-
-        translationCache.set(
-          language + "|" + texts[originalIndex],
-          translated
-        );
-      });
-    }
-
-    if (translationCache.size > 5000) {
-      const first = translationCache.keys().next().value;
-      translationCache.delete(first);
-    }
-
-    return res.json({ translations });
-  } catch (error) {
-    console.error("EROARE TRADUCERE:", error);
-
-    return res.status(500).json({
-      error: error.message || "Eroare la traducere."
-    });
-  }
-});
-
-// =====================================
 // HEALTH
 // =====================================
 
@@ -907,7 +830,7 @@ app.get("/api/health", (req, res) => {
   return res.json({
     success: true,
     message: "Serverul funcționează.",
-    engine: "Worker alpha-beta + quiescence",
+    engine: "GOD ENGINE — alpha-beta + quiescence + memory",
     levels: Object.keys(ENGINE_SETTINGS)
   });
 });
@@ -921,13 +844,7 @@ app.post("/api/move", async (req, res) => {
     const body = req.body || {};
     const fen = body.fen;
 
-    const difficulty = String(
-      body.difficulty || body.level || "medium"
-    ).toLowerCase();
-
-    if (!Object.prototype.hasOwnProperty.call(ENGINE_SETTINGS, difficulty)) {
-      return res.status(400).json({ error: "Dificultate necunoscută." });
-    }
+    const difficulty = "god";
 
     if (typeof fen !== "string" || !fen.trim()) {
       return res.status(400).json({ error: "Poziția FEN lipsește." });
@@ -939,7 +856,8 @@ app.post("/api/move", async (req, res) => {
       return res.status(400).json({ error: "Partida s-a terminat." });
     }
 
-    const result = await analyzeBestMove(fen, difficulty);
+    const memoryMoves = getMemoryMoves.all(fen);
+    const result = await analyzeBestMove(fen, difficulty, memoryMoves);
 
     if (!result || !result.move) {
       return res.status(500).json({ error: "Motorul nu a găsit o mutare." });
@@ -1030,10 +948,11 @@ app.post("/api/learn", (req, res) => {
     });
 
     transaction();
+    saveLearnedGame.run(result, moves.length);
 
     return res.json({
       success: true,
-      message: "Partida a fost salvată."
+      message: "Partida a fost salvată în memoria GOD ENGINE."
     });
   } catch (error) {
     console.error("EROARE ÎNVĂȚARE:", error);
@@ -1049,9 +968,13 @@ app.post("/api/learn", (req, res) => {
 app.get("/api/database", (req, res) => {
   try {
     const stats = getDatabaseStats.get();
+    const learnedMoves = getLearnedMoveCount.get().total;
+    const games = getLearnedGameCount.get().total;
 
     return res.json({
       positions: stats.total,
+      learnedMoves,
+      games,
       target: 1000000,
       remaining: Math.max(0, 1000000 - stats.total)
     });
@@ -1060,61 +983,6 @@ app.get("/api/database", (req, res) => {
 
     return res.status(500).json({
       error: "Nu s-au putut obține statisticile."
-    });
-  }
-});
-
-// =====================================
-// CHAT GEMINI
-// =====================================
-
-app.post("/api/gemini", async (req, res) => {
-  try {
-    const {
-      question,
-      fen,
-      moves,
-      language = "Romanian"
-    } = req.body || {};
-
-    if (!ai) {
-      return res.status(503).json({
-        error: "Cheia GEMINI_API_KEY nu este configurată."
-      });
-    }
-
-    if (typeof question !== "string" || !question.trim()) {
-      return res.status(400).json({ error: "Întrebarea lipsește." });
-    }
-
-    const prompt = `
-You are a friendly and accurate chess teacher.
-Answer entirely in ${String(language).slice(0, 40)}.
-Preserve chess notation such as e4, Nf3 and O-O.
-
-Current position:
-${fen || "Unknown"}
-
-Moves played:
-${Array.isArray(moves) ? moves.join(" ") : "No moves"}
-
-User question:
-${question}
-
-Explain clearly and simply.
-Do not invent moves or claim calculations you have not performed.
-`;
-
-    const answer = await askGemini(prompt);
-
-    return res.json({
-      answer: answer || "Nu am primit un răspuns de la Gemini."
-    });
-  } catch (error) {
-    console.error("EROARE CHAT GEMINI:", error);
-
-    return res.status(500).json({
-      error: "Gemini: " + error.message
     });
   }
 });
@@ -1154,41 +1022,9 @@ app.post("/api/analyze", async (req, res) => {
       blunders: count("❌ Greșeală gravă")
     };
 
-    let explanation = "";
-
-    if (ai) {
-      const prompt = `
-You are a professional chess coach.
-Write your entire answer in ${String(language).slice(0, 40)}.
-
-Game result:
-${result || "Unknown"}
-
-The evaluations were calculated by a custom chess engine.
-They are approximate, not professional-engine evaluations.
-
-Move analysis:
-${JSON.stringify(moveAnalysis, null, 2)}
-
-Write these sections:
-1. Game summary.
-2. Best moves.
-3. Brilliant moves, if any.
-4. Inaccuracies.
-5. Mistakes and serious mistakes.
-6. Important moments.
-7. Three practical tips.
-
-Rules:
-- Use only the moves and evaluations supplied.
-- Do not invent variations or moves.
-- Explain that evaluations are approximate.
-- Do not claim that a move is brilliant unless marked Brilliant.
-- Keep the explanation useful and easy to understand.
-`;
-
-      explanation = await askGemini(prompt);
-    }
+    const explanation =
+      "Analiză calculată de motorul propriu GOD ENGINE. " +
+      "Evaluările sunt aproximative și nu reprezintă un rating Elo oficial.";
 
     return res.json({
       analysis: {
@@ -1249,9 +1085,9 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log("       MOTOR PROPRIU DE SAH");
   console.log("================================");
   console.log("Server pornit pe portul " + PORT);
-  console.log("Motor: Worker alpha-beta + quiescence");
-  console.log("Niveluri:", Object.keys(ENGINE_SETTINGS).join(", "));
-  console.log("Gemini:", ai ? "activ" : "fără cheie API");
+  console.log("Motor: GOD ENGINE — alpha-beta + quiescence + memorie");
+  console.log("Nivel: GOD MODE");
+  console.log("Mod: GOD MODE בלבד");
   console.log("Baza de date: SQLite");
   console.log("Verificare: /api/health");
 });
