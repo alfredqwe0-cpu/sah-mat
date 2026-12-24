@@ -186,17 +186,6 @@ h1, h2, h3 {
   gap: 8px;
 }
 
-.levels {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.level-button.active {
-  background: #b58863;
-  color: #17191f;
-  font-weight: bold;
-}
 
 select {
   width: 100%;
@@ -405,13 +394,7 @@ select {
           </div>
         </div>
 
-        <div>
-          <h3>Mod de joc:</h3>
-          <div class="levels">
-            <button class="level-button active" type="button">♛ GOD MODE — INFINITE ELO</button>
-          </div>
-          <p class="arrow-hint">Motor propriu, cu memorie de joc salvată pe server.</p>
-        </div>
+        <p class="arrow-hint">Modul GOD MODE este activ automat. Motor propriu, cu memorie de joc salvată pe server.</p>
 
         <button class="primary" onclick="startGame()">
           Începe partida
@@ -568,10 +551,6 @@ function chooseColor(color) {
   document.querySelectorAll(".color-options button").forEach(button => {
     button.classList.remove("active");
   });
-}
-
-function chooseDifficulty(level) {
-  difficulty = "god";
 }
 
 function startGame() {
