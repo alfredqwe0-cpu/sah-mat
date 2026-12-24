@@ -720,12 +720,36 @@ function getBestMoveAnalysis(game) {
   };
 }
 
-function classifyMove(loss) {
-  if (loss<=20) return "Excelentă";
-  if (loss<=50) return "Bună";
-  if (loss<=100) return "Inexactitate";
-  if (loss<=200) return "Greșeală";
-  return "Greșeală gravă";
+function classifyMove(loss, options = {}) {
+  const {
+    isBookMove = false,
+    isSacrifice = false,
+    isOnlyMove = false,
+    tacticalGain = false,
+    missedWin = false
+  } = options;
+
+  if (isBookMove) return "📚 Book";
+
+  // Brilliant necesită un sacrificiu corect și justificat.
+  if (
+    isSacrifice &&
+    loss <= 15 &&
+    (isOnlyMove || tacticalGain)
+  ) {
+    return "💎 Brilliant";
+  }
+
+  if (missedWin && loss >= 100) return "🔄 Miss";
+
+  if (loss <= 5) return "⭐ Cea mai bună mutare";
+  if (loss <= 15) return "🏆 Mutare excelentă";
+  if (loss <= 35) return "👍 Excelentă";
+  if (loss <= 70) return "Bună";
+  if (loss <= 120) return "⚠️ Inexactitate";
+  if (loss <= 250) return "❗ Greșeală";
+
+  return "❌ Greșeală gravă";
 }
 
 function analyzeGameMoves(pgn) {
