@@ -569,129 +569,14 @@ function parseUci(uci) {
 // BAZĂ DE DATE SQLITE
 // =====================================
 
-// Pe Render setează DATA_DIR=/var/data și atașează un Persistent Disk la /var/data.\nconst dataFolder = process.env.DATA_DIR || path.join(__dirname, "data");
+const dataFolder =
+  process.env.DATA_DIR || path.join(__dirname, "data");
 
 if (!fs.existsSync(dataFolder)) {
   fs.mkdirSync(dataFolder, { recursive: true });
 }
 
 const db = new Database(path.join(dataFolder, "chess.db"));
-
-db.pragma("journal_mode = WAL");
-db.pragma("synchronous = NORMAL");
-
-db.exec(`
-  CREATE TABLE IF NOT EXISTS positions (
-    fen TEXT PRIMARY KEY,
-    visits INTEGER DEFAULT 0
-  );
-
-  CREATE TABLE IF NOT EXISTS moves (
-    fen TEXT NOT NULL,
-    move TEXT NOT NULL,
-    visits INTEGER DEFAULT 0,
-    wins INTEGER DEFAULT 0,
-    draws INTEGER DEFAULT 0,
-    losses INTEGER DEFAULT 0,
-    PRIMARY KEY (fen, move)
-  );
-
-  CREATE INDEX IF NOT EXISTS moves_fen_index ON moves(fen);
-
-  CREATE TABLE IF NOT EXISTS learned_games (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    result TEXT NOT NULL,
-    move_count INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  );
-`);
-
-const savePosition = db.prepare(`
-  INSERT INTO positions (fen, visits)
-  VALUES (?, 1)
-  ON CONFLICT(fen)
-  DO UPDATE SET visits = visits + 1
-`);
-
-const saveMove = db.prepare(`
-  INSERT INTO moves (fen, move, visits, wins, draws, losses)
-  VALUES (?, ?, 1, ?, ?, ?)
-  ON CONFLICT(fen, move)
-  DO UPDATE SET
-    visits = visits + 1,
-    wins = wins + excluded.wins,
-    draws = draws + excluded.draws,
-    losses = losses + excluded.losses
-`);
-
-const getDatabaseStats = db.prepare(`
-  SELECT COUNT(*) AS total FROM positions
-`);
-
-const getMemoryMoves = db.prepare(`
-  SELECT move, visits, wins, draws, losses
-  FROM moves
-  WHERE fen = ?
-  ORDER BY wins DESC, visits DESC
-  LIMIT 80
-`);
-
-const getLearnedMoveCount = db.prepare(`
-  SELECT COUNT(*) AS total FROM moves
-`);
-
-const getLearnedGameCount = db.prepare(`
-  SELECT COUNT(*) AS total FROM learned_games
-`);
-
-const saveLearnedGame = db.prepare(`
-  INSERT INTO learned_games (result, move_count) VALUES (?, ?)
-`);
-
-// =====================================
-// EVALUARE PENTRU ANALIZĂ
-// =====================================
-
-function evaluate(game) {
-  if (isCheckmate(game)) {
-    return game.turn() === "w" ? -100000 : 100000;
-  }
-
-  if (isDraw(game)) return 0;
-
-  const board = game.board();
-  let score = 0;
-
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const piece = board[r][c];
-      if (!piece) continue;
-
-      const color = piece.color === "w" ? 1 : -1;
-      const center = 7 - Math.abs(3.5 - r) - Math.abs(3.5 - c);
-
-      let positional = 0;
-
-      if (piece.type === "p") {
-        positional = (piece.color === "w" ? 6 - r : r - 1) * 5;
-      }
-
-      if (piece.type === "n" || piece.type === "b") {
-        positional = center * 4;
-      }
-
-      if (piece.type === "q") positional = center * 2;
-
-      if (piece.type === "r") {
-        positional = (piece.color === "w" ? 7 - r : r) * 2;
-      }
-
-      score += color * (VALUES[piece.type] + positional);
-    }
-  }
-
-  return score;
-}
 
 // =====================================
 // ANALIZĂ CANDIDAȚI
