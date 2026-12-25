@@ -1,135 +1,103 @@
-"""
-GOD MODE - scanner de poziții pentru tabla de șah.
-
-Primește FEN după fiecare mutare, verifică poziția cu python-chess
-și cere mutarea recomandată motorului GOD MODE Node.js prin /api/move.
-
-Instalare:
-    pip install fastapi uvicorn python-chess requests
-
-Pornire:
-    GOD_ENGINE_URL=http://127.0.0.1:3000/api/move uvicorn god_scanner:app --host 0.0.0.0 --port 8000
-
-Endpoint:
-    POST http://localhost:8000/scan
-    JSON: {"fen": "<FEN>"}
-
-Acest serviciu nu citește capturi de ecran și nu modifică tabla.
-Frontend-ul trebuie să trimită FEN-ul după fiecare mutare la /scan.
-"""
+# GOD MODE Scanner - Python 3.8 compatible
+# Receives the current chess position (FEN), checks it, then asks the Render engine.
 
 import os
-from typing import Any
+from typing import Any, Dict, List
 
 import chess
 import requests
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="GOD MODE Board Scanner", version="1.0.0")
-
-ENGINE_URL = os.getenv(
+GOD_ENGINE_URL = os.environ.get(
     "GOD_ENGINE_URL",
-    "http://127.0.0.1:3000/api/move",
+    "https://sah-mat.onrender.com/api/move"
 )
-ENGINE_TIMEOUT = float(os.getenv("GOD_ENGINE_TIMEOUT", "15"))
 
+app = FastAPI(title="GOD MODE scanner")
 
-class ScanRequest(BaseModel):
-    fen: str = Field(..., min_length=10, max_length=200)
+# The chess page is hosted on Render; the scanner runs locally on your Mac.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://sah-mat.onrender.com",
+        "http://localhost",
+        "http://127.0.0.1",
+    ],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-
-from typing import Dict
 
 def describe_position(board: chess.Board) -> Dict[str, Any]:
-    """Extrage informații verificabile direct din poziția FEN."""
-    side = "Alb" if board.turn == chess.WHITE else "Negru"
-    legal_moves = list(board.legal_moves)
+    attacked_pieces: List[Dict[str, str]] = []
 
-    checks = {
-        "in_check": board.is_check(),
+    for square in chess.SQUARES:
+        piece = board.piece_at(square)
+        if piece is None or piece.color == board.turn:
+            continue
+        if board.is_attacked_by(board.turn, square):
+            attacked_pieces.append({
+                "square": chess.square_name(square),
+                "piece": piece.symbol(),
+            })
+
+    return {
+        "side_to_move": "white" if board.turn == chess.WHITE else "black",
+        "fen": board.fen(),
+        "check": board.is_check(),
         "checkmate": board.is_checkmate(),
         "stalemate": board.is_stalemate(),
         "draw": board.is_game_over() and not board.is_checkmate(),
-        "legal_moves": len(legal_moves),
-    }
-
-    material = {"white": 0, "black": 0}
-    values = {
-        chess.PAWN: 1,
-        chess.KNIGHT: 3,
-        chess.BISHOP: 3,
-        chess.ROOK: 5,
-        chess.QUEEN: 9,
-    }
-    for piece_type, value in values.items():
-        material["white"] += len(board.pieces(piece_type, chess.WHITE)) * value
-        material["black"] += len(board.pieces(piece_type, chess.BLACK)) * value
-
-    threats = []
-    for square, piece in board.piece_map().items():
-        if piece.color != board.turn:
-            attackers = board.attackers(board.turn, square)
-            if attackers:
-                threats.append({
-                    "square": chess.square_name(square),
-                    "piece": piece.symbol(),
-                    "attacked_by": [chess.square_name(sq) for sq in attackers],
-                })
-
-    return {
-        "side_to_move": side,
-        "fen": board.fen(),
-        "status": checks,
-        "material_points": material,
-        "opponent_pieces_under_attack": threats[:20],
+        "legal_moves": board.legal_moves.count(),
+        "attacked_opponent_pieces": attacked_pieces,
     }
 
 
 @app.get("/health")
-def health():
-    return {"ok": True, "service": "GOD MODE scanner", "engine_url": ENGINE_URL}
+def health() -> Dict[str, Any]:
+    return {
+        "ok": True,
+        "service": "GOD MODE scanner",
+        "engine_url": GOD_ENGINE_URL,
+    }
 
 
 @app.post("/scan")
-def scan_position(payload: ScanRequest):
+def scan_position(payload: Dict[str, Any]) -> Dict[str, Any]:
+    fen = payload.get("fen")
+    if not isinstance(fen, str) or not fen.strip():
+        raise HTTPException(status_code=400, detail="Lipsește poziția FEN.")
+
     try:
-        board = chess.Board(payload.fen)
+        board = chess.Board(fen)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"FEN invalid: {exc}") from exc
+        raise HTTPException(status_code=400, detail="FEN invalid: " + str(exc))
 
-    if not board.is_valid():
-        raise HTTPException(status_code=400, detail="Poziția FEN nu reprezintă o poziție validă.")
+    result = describe_position(board)
 
-    position = describe_position(board)
-
-    if board.is_game_over():
-        return {
-            "ok": True,
-            "position": position,
-            "engine": None,
-            "message": "Partida este terminată.",
-        }
-
+    # Ask the existing Render chess engine for its recommendation.
+    # This does not make a move on the board; it only returns the engine response.
     try:
-        response = requests.post(
-            ENGINE_URL,
+        engine_response = requests.post(
+            GOD_ENGINE_URL,
             json={"fen": board.fen()},
-            timeout=ENGINE_TIMEOUT,
+            headers={"Content-Type": "application/json"},
+            timeout=35,
         )
-        response.raise_for_status()
-        engine_result = response.json()
-    except requests.RequestException as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=(
-                "Nu pot contacta motorul GOD MODE Node.js. "
-                "Verifică dacă serverul Node rulează și GOD_ENGINE_URL este corect."
-            ),
-        ) from exc
+        engine_response.raise_for_status()
+        try:
+            engine_data = engine_response.json()
+        except ValueError:
+            engine_data = {"raw_response": engine_response.text[:1000]}
 
-    return {
-        "ok": True,
-        "position": position,
-        "engine": engine_result,
-    }
+        result["engine"] = engine_data
+        result["engine_error"] = None
+    except requests.RequestException as exc:
+        result["engine"] = None
+        result["engine_error"] = str(exc)
+
+    result["ok"] = True
+    result["source"] = payload.get("source", "unknown")
+    return result

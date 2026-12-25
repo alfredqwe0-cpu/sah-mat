@@ -437,6 +437,9 @@ select {
         <div id="status" class="status">
           Partida este pregătită.
         </div>
+        <div id="scannerStatus" class="status">
+          Scanner Python: așteaptă prima mutare.
+        </div>
 
         <div class="arrow-hint">
           Poți selecta piesele pentru a muta. 
@@ -515,6 +518,9 @@ const PIECE_IMAGES = {
 
 const LEVEL_NAMES = { god: "GOD MODE — INFINITE ELO" };
 
+// Scannerul rulează local pe Mac. El trimite FEN-ul către motorul Render.
+const SCANNER_URL = "http://127.0.0.1:8000/scan";
+
 let game = new Chess();
 
 let difficulty = "god";
@@ -550,6 +556,7 @@ const difficultyLabel = document.getElementById("difficultyLabel");
 const colorLabel = document.getElementById("colorLabel");
 
 const memoryStatus = document.getElementById("memoryStatus");
+const scannerStatus = document.getElementById("scannerStatus");
 let learningSaved = false;
 
 /* =========================
@@ -784,12 +791,54 @@ function onSquareClick(square) {
     viewPly = game.history().length;
 
     render();
+    scanPositionAfterMove("player");
 
     if (game.game_over()) {
       saveCompletedGame();
     } else {
       setTimeout(aiMove, 250);
     }
+  }
+}
+
+/* =========================
+   SCANARE AUTOMATĂ DUPĂ FIECARE MUTARE
+========================= */
+
+async function scanPositionAfterMove(source) {
+  if (!scannerStatus) return;
+
+  const fen = game.fen();
+  scannerStatus.textContent = "Scanner Python: analizează poziția...";
+
+  try {
+    const response = await fetch(SCANNER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fen, source })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.detail || data.error || ("HTTP " + response.status));
+    }
+
+    if (data.engine_error) {
+      scannerStatus.textContent =
+        "Scanner: poziție verificată (" + data.legal_moves +
+        " mutări legale), dar motorul Render a raportat: " + data.engine_error;
+      return;
+    }
+
+    scannerStatus.textContent =
+      "Scanner Python: poziție verificată | Mutări legale: " +
+      data.legal_moves + " | Motor Render: " +
+      (data.engine ? "răspuns primit" : "fără răspuns");
+  } catch (error) {
+    console.error("Eroare scanner Python:", error);
+    scannerStatus.textContent =
+      "Scanner Python indisponibil: " + (error.message || "verifică dacă rulează pe portul 8000");
   }
 }
 
@@ -894,6 +943,7 @@ async function aiMove() {
 
     aiErrorMessage = "";
     viewPly = game.history().length;
+    scanPositionAfterMove("ai");
 
   } catch (error) {
     console.error("EROARE AI:", error);
