@@ -68,39 +68,107 @@ function shouldStop() {
 }
 
 function evaluate(game) {
-  if (game.isCheckmate()) {
-    return game.turn() === "w" ? -100000 : 100000;
-  }
-
+  if (game.isCheckmate()) return game.turn() === "w" ? -100000 : 100000;
   if (game.isDraw()) return 0;
 
   const board = game.board();
   let score = 0;
+  let phase = 0;
+  const pawns = { w: Array(8).fill(0), b: Array(8).fill(0) };
+  const bishops = { w: 0, b: 0 };
+  const rooks = { w: [], b: [] };
+  const kings = {};
+  const pawnList = { w: [], b: [] };
 
+  // Material, piece-square bonuses and board inventory.
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const piece = board[r][c];
       if (!piece) continue;
-
-      const color = piece.color === "w" ? 1 : -1;
+      const side = piece.color;
+      const sign = side === "w" ? 1 : -1;
+      const relativeRank = side === "w" ? 7 - r : r;
       const center = 7 - Math.abs(3.5 - r) - Math.abs(3.5 - c);
-
       let positional = 0;
 
       if (piece.type === "p") {
-        positional = (piece.color === "w" ? 6 - r : r - 1) * 5;
+        pawns[side][c]++;
+        pawnList[side].push({ r, c, advance: relativeRank - 1 });
+        positional = relativeRank * 7 + center * 2;
+      } else if (piece.type === "n") {
+        phase += 1;
+        positional = center * 11 - (relativeRank === 0 ? 8 : 0);
+      } else if (piece.type === "b") {
+        phase += 1;
+        bishops[side]++;
+        positional = center * 7;
+      } else if (piece.type === "r") {
+        phase += 2;
+        rooks[side].push({ r, c });
+        positional = relativeRank * 2;
+      } else if (piece.type === "q") {
+        phase += 4;
+        positional = center * 2;
+      } else if (piece.type === "k") {
+        kings[side] = { r, c };
       }
 
-      if (piece.type === "n") positional = center * 7;
-      if (piece.type === "b") positional = center * 5;
-      if (piece.type === "q") positional = center * 2;
-
-      if (piece.type === "r") {
-        positional = (piece.color === "w" ? 7 - r : r) * 2;
-      }
-
-      score += color * (VALUES[piece.type] + positional);
+      score += sign * (VALUES[piece.type] + positional);
     }
+  }
+
+  // Pawn structure: doubled, isolated and passed pawns.
+  for (const side of ["w", "b"]) {
+    const sign = side === "w" ? 1 : -1;
+    const enemy = side === "w" ? "b" : "w";
+    for (let file = 0; file < 8; file++) {
+      if (pawns[side][file] > 1) score -= sign * 13 * (pawns[side][file] - 1);
+      if (pawns[side][file] > 0 &&
+          (file === 0 || pawns[side][file - 1] === 0) &&
+          (file === 7 || pawns[side][file + 1] === 0)) {
+        score -= sign * 11 * pawns[side][file];
+      }
+    }
+
+    for (const pawn of pawnList[side]) {
+      const enemyAhead = pawnList[enemy].some(other =>
+        Math.abs(other.c - pawn.c) <= 1 &&
+        (side === "w" ? other.r < pawn.r : other.r > pawn.r)
+      );
+      if (!enemyAhead) {
+        score += sign * (18 + pawn.advance * pawn.advance * 7);
+      }
+    }
+
+    if (bishops[side] >= 2) score += sign * 28;
+
+    // Rooks are more effective on open and semi-open files.
+    for (const rook of rooks[side]) {
+      if (pawns.w[rook.c] === 0 && pawns.b[rook.c] === 0) score += sign * 22;
+      else if (pawns[side][rook.c] === 0) score += sign * 11;
+    }
+  }
+
+  // King safety in the middlegame; king activity in the endgame.
+  const middleGameWeight = Math.min(1, phase / 24);
+  for (const side of ["w", "b"]) {
+    const king = kings[side];
+    if (!king) continue;
+    const sign = side === "w" ? 1 : -1;
+    const enemy = side === "w" ? "b" : "w";
+    const center = 7 - Math.abs(3.5 - king.r) - Math.abs(3.5 - king.c);
+    let shield = 0;
+    const forward = side === "w" ? -1 : 1;
+    for (let dc = -1; dc <= 1; dc++) {
+      const rr = king.r + forward;
+      const cc = king.c + dc;
+      if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 &&
+          board[rr][cc] && board[rr][cc].type === "p" && board[rr][cc].color === side) {
+        shield++;
+      }
+    }
+    score -= sign * Math.round((center * 8 - shield * 12) * middleGameWeight);
+    score += sign * Math.round(center * 9 * (1 - middleGameWeight));
   }
 
   return score;
