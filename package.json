@@ -6,7 +6,7 @@
     "start": "node server.cjs"
   },
   "engines": {
-    "node": ">=22.x"
+    "node": ">=22.16.0"
   },
   "dependencies": {
     "better-sqlite3": "^11.8.1",
